@@ -3,6 +3,8 @@ export const LIMITS = {
   maxEntries: 2000,
   maxTotalBytes: 50 * 1024 * 1024,
   maxFileBytes: 10 * 1024 * 1024,
+  /** Videos (MP4, MOV, WebM) may be bigger, for the team's video editing. */
+  maxVideoBytes: 25 * 1024 * 1024,
   maxEditorBytes: 1024 * 1024,
   maxPathLength: 1024,
   maxDepth: 32,

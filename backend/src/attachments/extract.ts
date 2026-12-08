@@ -75,7 +75,7 @@ function unzipXml(data: Buffer): Record<string, Uint8Array> | null {
 }
 
 export async function extractText(kind: Kind, mime: string, data: Buffer): Promise<{ text: string | null; pages: number | null; scanned: boolean }> {
-  if (kind === "image") return { text: null, pages: null, scanned: false };
+  if (kind === "image" || kind === "video") return { text: null, pages: null, scanned: false };
   if (kind === "text") return { text: cap(data.toString("utf8")), pages: null, scanned: false };
   if (kind === "pdf") {
     try {

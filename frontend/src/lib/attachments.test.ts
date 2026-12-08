@@ -23,3 +23,11 @@ test("pasted images get their own names, so each can be found again", () => {
   assert.equal(pastedName({ name: "", type: "image/jpeg" }, when, 0), "screenshot-2026-10-09-140507.jpg");
   assert.equal(pastedName({ name: "menu.pdf", type: "application/pdf" }, when, 0), "menu.pdf");
 });
+
+test("videos may be up to 25 MB before they're refused; other files 10 MB", () => {
+  const mb = 1024 * 1024;
+  assert.equal(refusal({ name: "launch.mp4", size: 20 * mb }), null);
+  assert.equal(refusal({ name: "Trip.MOV", size: 26 * mb }), "Trip.MOV is over 25 MB");
+  assert.equal(refusal({ name: "clip.webm", size: 24 * mb }), null);
+  assert.equal(refusal({ name: "deck.pdf", size: 11 * mb }), "deck.pdf is over 10 MB");
+});

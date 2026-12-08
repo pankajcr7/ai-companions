@@ -1,7 +1,7 @@
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { detect } from "../attachments/detect.js";
+import { detect, videoType } from "../attachments/detect.js";
 import { extractText } from "../attachments/extract.js";
 import { attachmentDTO, copyIntoProject } from "../attachments/service.js";
 import { prisma } from "../db.js";
@@ -31,16 +31,21 @@ export async function attachmentRoutes(app: FastifyInstance) {
     const { user } = await requireMember(req, id, "member");
     let file: { name: string; data: Buffer } | null = null;
     let view: Buffer | null = null;
-    for await (const part of req.parts({ limits: { fileSize: LIMITS.maxFileBytes + 1, files: 2, fields: 0 } })) {
+    for await (const part of req.parts({ limits: { fileSize: LIMITS.maxVideoBytes + 1, files: 2, fields: 0 } })) {
       if (part.type !== "file") continue;
       const name = cleanName(part.filename || "file");
       const chunks: Buffer[] = [];
       let size = 0;
+      let head = Buffer.alloc(0);
       for await (const chunk of part.file as AsyncIterable<Buffer>) {
+        if (head.length < 16) head = Buffer.concat([head, chunk]).subarray(0, 16);
         size += chunk.length;
-        if (size <= LIMITS.maxFileBytes) chunks.push(chunk);
+        if (size <= LIMITS.maxVideoBytes) chunks.push(chunk);
       }
-      if (size > LIMITS.maxFileBytes || part.file.truncated) throw new HttpError(413, "too_large", `${name} is over 10 MB`);
+      // Videos may be up to 25 MB, everything else 10 MB; the first bytes say which.
+      const video = videoType(head) !== null;
+      const cap = video ? LIMITS.maxVideoBytes : LIMITS.maxFileBytes;
+      if (size > cap || part.file.truncated) throw new HttpError(413, "too_large", `${name} is over ${cap / 1024 / 1024} MB`);
       if (part.fieldname === "file") file = { name, data: Buffer.concat(chunks) };
       else if (part.fieldname === "view") view = Buffer.concat(chunks);
     }

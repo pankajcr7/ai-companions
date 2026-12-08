@@ -8,6 +8,10 @@ import { WsParams } from "../routes/workspaces.js";
 import { exclusionReason, LIMITS, normalizePath, parentDirs, PRIVATE_KEY } from "./rules.js";
 import { deviceAccess, type Entry, onFolder, revOf } from "./source.js";
 import { isTextContent, putBlob } from "./store.js";
+import { videoType } from "../attachments/detect.js";
+
+/** Videos may be up to 25 MB, other files 10 MB. */
+export const sizeLimit = (data: Buffer) => (videoType(data) ? LIMITS.maxVideoBytes : LIMITS.maxFileBytes);
 
 export const ProjectParams = WsParams.extend({ pid: z.string().min(1).max(64) });
 
@@ -89,8 +93,8 @@ export async function addFiles(projectId: string, userId: string, files: Incomin
       skipped.push({ path, reason: excluded });
       continue;
     }
-    if (f.data.length > LIMITS.maxFileBytes) {
-      skipped.push({ path, reason: "larger than 10 MB" });
+    if (f.data.length > sizeLimit(f.data)) {
+      skipped.push({ path, reason: `larger than ${sizeLimit(f.data) / 1024 / 1024} MB` });
       continue;
     }
     const isText = isTextContent(f.data);
@@ -175,7 +179,7 @@ export async function saveFile(project: Project, userId: string, rawPath: string
   const path = requirePath(rawPath);
   const excluded = exclusionReason(path, "file");
   if (excluded) throw new HttpError(400, "invalid", `This isn't allowed in projects: ${excluded}`);
-  if (data.length > LIMITS.maxFileBytes) throw new HttpError(413, "too_large", "Files can be up to 10 MB");
+  if (data.length > sizeLimit(data)) throw new HttpError(413, "too_large", `Files can be up to ${sizeLimit(data) / 1024 / 1024} MB`);
   const isText = fromEditor || isTextContent(data);
   if (isText && PRIVATE_KEY.test(data.toString("utf8"))) throw new HttpError(400, "invalid", "This file contains a private key, which isn't allowed in projects");
   if (project.deviceId) {

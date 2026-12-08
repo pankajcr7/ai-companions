@@ -45,7 +45,8 @@ async function freePath(project: Project, folder: string, name: string) {
 
 /** Copies the original file into a project; never overwrites. Returns where it was saved. */
 export async function copyIntoProject(att: Attachment, project: Project, userId: string): Promise<string> {
-  const path = await freePath(project, "attachments", att.name);
+  // Videos go where the team's video code (Remotion's staticFile) finds them.
+  const path = await freePath(project, att.kind === "video" ? "public" : "attachments", att.name);
   const result = await addProjectFile(project, userId, path, await getBlob(att.blobHash));
   if (!result.added) throw new HttpError(413, "too_large", `${att.name} couldn't be added: ${result.reason ?? "the project is full"}`);
   return path;

@@ -4,13 +4,14 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import type { ImportSource, Prisma } from "../generated/prisma/client.js";
 import { LIMITS } from "../files/rules.js";
+import { videoType } from "../attachments/detect.js";
 import { addFiles, loadProject, ProjectParams, type Incoming } from "../files/service.js";
 import { notOnDevice } from "../files/source.js";
 import { readZip, ZipLimitError } from "../files/zip.js";
 import { audit, HttpError, perUser, requireMember } from "../http.js";
 import { Name, WsParams } from "./workspaces.js";
 
-type Parsed = { fields: Record<string, string>; files: Incoming[]; zip: Buffer | null; tooBig: string[] };
+type Parsed = { fields: Record<string, string>; files: Incoming[]; zip: Buffer | null; tooBig: { path: string; reason: string }[] };
 
 async function parse(req: FastifyRequest): Promise<Parsed> {
   const out: Parsed = { fields: {}, files: [], zip: null, tooBig: [] };
@@ -21,11 +22,17 @@ async function parse(req: FastifyRequest): Promise<Parsed> {
       continue;
     }
     if (part.fieldname === "zip" && out.zip) throw new HttpError(400, "invalid", "Upload one ZIP file at a time");
-    // Count bytes as they stream: a file part stops being kept past 10 MB, and the request stops past 50 MB.
-    const cap = part.fieldname === "zip" ? LIMITS.maxTotalBytes : LIMITS.maxFileBytes;
+    // Count bytes as they stream: a file part stops being kept past 10 MB (25 MB for a video, known from its first
+    // bytes), and the request stops past 50 MB.
+    let cap = part.fieldname === "zip" ? LIMITS.maxTotalBytes : LIMITS.maxFileBytes;
     const chunks: Buffer[] = [];
     let size = 0;
+    let head = Buffer.alloc(0);
     for await (const chunk of part.file as AsyncIterable<Buffer>) {
+      if (head.length < 16) {
+        head = Buffer.concat([head, chunk]).subarray(0, 16);
+        if (head.length >= 12 && part.fieldname !== "zip" && videoType(head)) cap = LIMITS.maxVideoBytes;
+      }
       size += chunk.length;
       total += chunk.length;
       if (total > LIMITS.maxTotalBytes) throw new HttpError(413, "too_large", "One upload can be up to 50 MB. Upload fewer files at a time.");
@@ -33,7 +40,7 @@ async function parse(req: FastifyRequest): Promise<Parsed> {
     }
     if (size > cap || part.file.truncated) {
       if (part.fieldname === "zip") throw new HttpError(413, "too_large", "ZIP files can be up to 50 MB");
-      out.tooBig.push(part.fieldname);
+      out.tooBig.push({ path: part.fieldname, reason: `larger than ${cap / 1024 / 1024} MB` });
     } else if (part.fieldname === "zip") out.zip = Buffer.concat(chunks);
     else out.files.push({ path: part.fieldname, data: Buffer.concat(chunks) });
   }
@@ -61,7 +68,7 @@ async function ingest(projectId: string, userId: string, parsed: Parsed) {
     dirs = entries.filter((e) => e.isDir).map((e) => e.path);
   }
   const result = await addFiles(projectId, userId, files, dirs);
-  return { added: result.added, skipped: [...parsed.tooBig.map((path) => ({ path, reason: "larger than 10 MB" })), ...result.skipped] };
+  return { added: result.added, skipped: [...parsed.tooBig, ...result.skipped] };
 }
 
 async function recordImport(importId: string, added: number, skipped: { path: string; reason: string }[]) {
