@@ -1,5 +1,6 @@
 import { companionIntro } from "../companion.js";
 import { CINEMATIC_GUIDE, DESIGN_GUIDE } from "./quality.js";
+import { VIDEO_GUIDE, VIDEO_PLAN } from "./video.js";
 import { MOBILE_CHANGES, MOBILE_GUIDE, MOBILE_PLAN } from "./mobile.js";
 import { cap, filesBlock, type Loaded } from "./context.js";
 import type { GoalContext } from "./load.js";
@@ -38,7 +39,7 @@ export type TaskSpec = { title: string; instructions: string; deliverable: strin
 
 export const NEW_PROJECT_MARK = "This goal builds a NEW project";
 
-export const planInstructions = (company: string, newProject = false, canMakeImages = false, mobile: false | "design" | "changes" = false) =>
+export const planInstructions = (company: string, newProject = false, canMakeImages = false, mobile: false | "design" | "changes" = false, video = false) =>
   lines(
     `You are Nova, the head agent at ${company}. ${PLAN_MARK} of tasks for your companions.`,
     "Use the fewest companions the goal needs: a simple goal gets 1 or 2 tasks, and never more than 6.",
@@ -52,6 +53,7 @@ export const planInstructions = (company: string, newProject = false, canMakeIma
       ? "The team can make images with generate_image. When the goal asks for an image (a social post, ad, poster, banner, illustration or photo), plan it as an image made with generate_image and saved in images/, never as an SVG, HTML or design file."
       : "",
     mobile === "design" ? MOBILE_PLAN : mobile === "changes" ? MOBILE_CHANGES : "",
+    video ? `${VIDEO_PLAN}\n\n${VIDEO_GUIDE}` : "",
     "If the goal names a website to match, look at it with look_at_website before planning: write the brief from what you see (layout, section order, colours, fonts, spacing), and put its address in the brief and in the instructions of every design or build task.",
     "For visual goals, write the brief and every task's instructions by the design guide below, and don't forbid what the design guide relies on (pictures, Google Fonts, inline SVG icons, CSS motion) unless the owner explicitly did.",
     canMakeImages ? DESIGN_GUIDE : DESIGN_GUIDE.slice(0, DESIGN_GUIDE.indexOf("\nPictures:")),
@@ -78,7 +80,7 @@ export const selectInstructions = (max: number) =>
 export const selectPrompt = (task: Pick<TaskSpec, "title" | "instructions">, ctx: GoalContext) =>
   (section("SHARED BRIEF AND BRAND", ctx.shared) + section("TASK", `${task.title}\n${task.instructions}`) + section("PROJECT SUMMARY", ctx.summary) + section("PROJECT FILES", ctx.map)).trim();
 
-export const taskInstructions = (agent: { name: string; role: string; workingStyle: string }, company: string, department: string | null, hasProject: boolean, visual = false, mobile = false, cinematic = false) =>
+export const taskInstructions = (agent: { name: string; role: string; workingStyle: string }, company: string, department: string | null, hasProject: boolean, visual = false, mobile = false, cinematic = false, video = false) =>
   lines(
     companionIntro(agent, company, department),
     `${TASK_MARK} as part of a company goal. Produce exactly the deliverable described and check it against every acceptance criterion before you finish.`,
@@ -90,6 +92,7 @@ export const taskInstructions = (agent: { name: string; role: string; workingSty
     visual ? DESIGN_GUIDE : "",
     mobile ? MOBILE_GUIDE : "",
     cinematic ? CINEMATIC_GUIDE : "",
+    video ? VIDEO_GUIDE : "",
   );
 
 export function taskPrompt(task: TaskSpec, goal: string, ctx: GoalContext, deps: { title: string; agentName: string; result: string }[], files: Loaded[], note: string, brief: string | null = null) {

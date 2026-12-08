@@ -6,6 +6,7 @@ import { normalizeAssignees, Plan, planProblems } from "./plan.js";
 import { planInstructions, planPrompt, previousGoal } from "./prompts.js";
 import { controllerFor, release } from "./runner.js";
 import { isMobileDesign } from "./mobile.js";
+import { isVideoWork } from "./video.js";
 import { projectTools, webTools } from "../harness/tools.js";
 import { loadSearchKey } from "../harness/web.js";
 
@@ -36,10 +37,12 @@ export async function planGoal(goalId: string): Promise<void> {
     const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(15 * 60_000)]);
     const planTools = [...(goal.project ? projectTools(goal.project, { write: null, read: new Map() }) : []), ...webTools(await loadSearchKey(goal.workspaceId))];
     const files = await prisma.attachment.findMany({ where: { goalId }, orderBy: { createdAt: "asc" } });
-    const attached = files.map((a) => `attachments/${a.name} (${a.kind}, ${Math.max(1, Math.round(a.size / 1024))} KB${a.pages ? `, ${a.pages} pages` : ""}${a.kind === "image" ? "" : a.scanned ? ", scanned" : ", text inside"})`).join("\n") || null;
+    // Videos are saved to public/, where the team's video code finds them.
+    const attached = files.map((a) => `${a.kind === "video" ? "public" : "attachments"}/${a.name} (${a.kind}, ${Math.max(1, Math.round(a.size / 1024))} KB${a.pages ? `, ${a.pages} pages` : ""}${a.kind === "image" || a.kind === "video" ? "" : a.scanned ? ", scanned" : ", text inside"})`).join("\n") || null;
+    const video = isVideoWork(goal.text, [...(ctx.entries ?? []).map((e) => e.path), ...files.map((a) => a.name)]);
     // A saved image key means tasks get generate_image, so images are planned as made images, not drawn files.
     const canMakeImages = (await prisma.imageKey.count({ where: { workspaceId: goal.workspaceId } })) > 0;
-    const { value, calls } = await completeJson(nova, planInstructions(goal.workspace.name, goal.newProject, canMakeImages, isMobileDesign(goal.text) ? (goal.parentGoalId ? "changes" : "design") : false), planPrompt(goal.text, entries, ctx, previous, attached), schema, signal, stepLog(goal.workspaceId, goalId, null, "plan"), { tools: planTools, limit: 4 });
+    const { value, calls } = await completeJson(nova, planInstructions(goal.workspace.name, goal.newProject, canMakeImages, isMobileDesign(goal.text) ? (goal.parentGoalId ? "changes" : "design") : false, video), planPrompt(goal.text, entries, ctx, previous, attached), schema, signal, stepLog(goal.workspaceId, goalId, null, "plan"), { tools: planTools, limit: 4 });
     const inputTokens = calls.reduce((n, c) => n + (c.inputTokens ?? 0), 0);
     const outputTokens = calls.reduce((n, c) => n + (c.outputTokens ?? 0), 0);
     await prisma.$transaction(async (tx) => {

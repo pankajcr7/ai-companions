@@ -1,3 +1,4 @@
+import { isVideoWork, VIDEO_GUIDE } from "../goals/video.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { streamReply, watchClient } from "../chat-stream.js";
@@ -151,11 +152,12 @@ export async function conversationRoutes(app: FastifyInstance) {
     const linked = await prisma.chatMessage.findMany({ where: { conversationId: cid, goalId: { not: null } }, orderBy: { createdAt: "desc" }, take: 3, select: { goalId: true } });
     const goals = await prisma.goal.findMany({ where: { id: { in: linked.map((l) => l.goalId!) }, workspaceId: id }, include: { tasks: { orderBy: { position: "asc" }, include: { agent: { select: { name: true } } } } }, orderBy: { createdAt: "asc" } });
     const workspace = await prisma.workspace.findUniqueOrThrow({ where: { id } });
+    const recent = [...history.slice(-3).map((h) => h.content), message].join("\n");
     const instructions = [
       headInstructions(nova, workspace.name, null, await loadRoster(id)),
       conversationGoalsContext(goals.map((g) => ({ text: g.text, status: g.status, summary: g.summary, tasks: g.tasks.map((t) => ({ title: t.title, agentName: t.agent.name, status: t.status, result: t.result })) }))),
-      // Pages written in chat follow the same design rules as the team's work.
-      isVisual([...history.slice(-3).map((h) => h.content), message].join("\n")) ? DESIGN_GUIDE : "",
+      // Pages written in chat follow the same design rules as the team's work; video work follows the video guide.
+      isVideoWork(recent, chatFiles.map((f) => f.name)) ? VIDEO_GUIDE : isVisual(recent) ? DESIGN_GUIDE : "",
     ]
       .filter(Boolean)
       .join("\n\n");

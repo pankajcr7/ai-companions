@@ -7,6 +7,7 @@ import { checkEdit, splitEdits } from "./edits.js";
 import { CallError, completeJson, readiness, type Call } from "./llm.js";
 import { isCinematic, isVisualTask, reviewTask } from "./quality.js";
 import { isMobileDesign } from "./mobile.js";
+import { isVideoWork } from "./video.js";
 import { madeImages } from "../attachments/service.js";
 import { imageTool, loadImageKeys } from "../harness/images.js";
 import { runLoop, ToolError, type ToolUse } from "../harness/loop.js";
@@ -197,9 +198,11 @@ async function runTask(goalId: string, taskId: string) {
       }
     }
     const mobile = isMobileDesign(goal.text);
-    const visual = !!goal.project || isVisualTask(task) || mobile;
+    // Video work follows the video guide instead of the web page guides (and has no page to photograph).
+    const video = isVideoWork(`${goal.text}\n${task.title}\n${task.instructions}\n${task.deliverable}`, (ctx.entries ?? []).map((e) => e.path));
+    const visual = !video && (!!goal.project || isVisualTask(task) || mobile);
     const cinematic = visual && !mobile && isCinematic(`${goal.text}\n${goal.brief ?? ""}`);
-    const instructions = taskInstructions(agent, goal.workspace.name, agent.department?.name ?? null, !!goal.project, visual, mobile, cinematic);
+    const instructions = taskInstructions(agent, goal.workspace.name, agent.department?.name ?? null, !!goal.project, visual, mobile, cinematic, video);
     const prompt = taskPrompt(task, goal.text, ctx, deps, files, notes.join(" "), goal.brief && !ctx.shared.includes(goal.brief) ? goal.brief : null);
     const loop = await runLoop({
       actor: agent,
@@ -240,7 +243,7 @@ async function runTask(goalId: string, taskId: string) {
         const written = [...new Map(decided.filter((d) => d.check.status === "pending" || d.check.status === "applied").map((d) => [d.raw.path.toLowerCase(), { path: d.raw.path, content: d.raw.content }])).values()];
         // Nova sees the saved page (not a pending suggestion) for websites; phone screens have their own guide.
         const shot = visual && !mobile && goal.project ? await builtPageShot(goal.project.id, decided.filter((d) => d.check.status === "applied").map((d) => d.check.path), signal) : null;
-        const r = await reviewTask(nova, goal.workspace.name, { goal: goal.text, task, brief: goal.brief, guide: visual, mobile, cinematic, result, files: written }, signal, stepLog(goal.workspaceId, goalId, taskId, "review"), add, shot);
+        const r = await reviewTask(nova, goal.workspace.name, { goal: goal.text, task, brief: goal.brief, guide: visual, mobile, cinematic, video, result, files: written }, signal, stepLog(goal.workspaceId, goalId, taskId, "review"), add, shot);
         if (!r) {
           // The review call itself failed: the task keeps its result rather than failing.
           if (review.rounds === 0) review = null;
