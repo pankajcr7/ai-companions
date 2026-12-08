@@ -199,7 +199,7 @@ async function runTask(goalId: string, taskId: string) {
     }
     const mobile = isMobileDesign(goal.text);
     // Video work follows the video guide instead of the web page guides (and has no page to photograph).
-    const video = isVideoWork(`${goal.text}\n${task.title}\n${task.instructions}\n${task.deliverable}`, (ctx.entries ?? []).map((e) => e.path));
+    const video = isVideoWork(`${goal.text}\n${task.title}\n${task.instructions}\n${task.deliverable}`, { projectPaths: (ctx.entries ?? []).map((e) => e.path) });
     const visual = !video && (!!goal.project || isVisualTask(task) || mobile);
     const cinematic = visual && !mobile && isCinematic(`${goal.text}\n${goal.brief ?? ""}`);
     const instructions = taskInstructions(agent, goal.workspace.name, agent.department?.name ?? null, !!goal.project, visual, mobile, cinematic, video);

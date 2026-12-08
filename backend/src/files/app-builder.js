@@ -333,7 +333,7 @@ function Video() {
       const component = c.component ?? (c.lazyComponent ? (await c.lazyComponent()).default : null);
       const props = c.defaultProps ?? {};
       const result = await renderMediaOnWeb({
-        composition: { id: c.id, component, durationInFrames: c.durationInFrames ?? 150, fps: c.fps ?? 30, width: c.width ?? 1920, height: c.height ?? 1080, defaultProps: props },
+        composition: { id: c.id, component, durationInFrames: c.durationInFrames ?? 150, fps: c.fps ?? 30, width: c.width ?? 1920, height: c.height ?? 1080, defaultProps: props, calculateMetadata: c.calculateMetadata },
         inputProps: props,
         onProgress: (p) => setSave({ progress: p.progress ?? 0 }),
       });
@@ -343,6 +343,7 @@ function Video() {
       document.body.append(link);
       link.click();
       link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       setSave(null);
     } catch (e) {
       setSave({ error: String((e && e.message) || e) });

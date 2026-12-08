@@ -45,7 +45,7 @@ test("members get a preview link that serves the project's files in a sandbox", 
   const page = await app.inject({ method: "GET", url });
   expect(page.statusCode).toBe(200);
   expect(page.headers["content-type"]).toBe("text/html; charset=utf-8");
-  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms allow-downloads");
+  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms");
   expect(page.headers["x-content-type-options"]).toBe("nosniff");
   expect(page.body).toContain("<h1>Crumb</h1>");
   const css = await app.inject({ method: "GET", url: url.replace("index.html", "style.css") });
@@ -139,7 +139,7 @@ test("footage plays in previews: partial requests, readable by the sandboxed pag
   const body = multipart({ name: `V${Math.random()}`, source: "folder" }, [["index.html", "index.html", "<h1>Film</h1>"], ["public/clip.mp4", "clip.mp4", video]]);
   const pid = (await app.inject({ method: "POST", url: `/api/workspaces/${id}/projects/upload`, payload: body.payload, headers: { ...body.headers, cookie, origin: ORIGIN } })).json().projectId as string;
   const { url } = (await req("POST", `/api/workspaces/${id}/projects/${pid}/preview-token`)).json();
-  expect((await app.inject({ method: "GET", url })).headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms allow-downloads");
+  expect((await app.inject({ method: "GET", url })).headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms");
   const clip = url.replace("index.html", "public/clip.mp4");
   const whole = await app.inject({ method: "GET", url: clip });
   expect(whole.statusCode).toBe(200);
@@ -153,4 +153,24 @@ test("footage plays in previews: partial requests, readable by the sandboxed pag
   const tail = await app.inject({ method: "GET", url: clip, headers: { range: "bytes=-50" } });
   expect(tail.headers["content-range"]).toBe(`bytes ${video.length - 50}-${video.length - 1}/${video.length}`);
   expect((await app.inject({ method: "GET", url: clip, headers: { range: `bytes=${video.length + 10}-` } })).statusCode).toBe(416);
+  // A backwards range is ignored (the whole file), as the HTTP rules say.
+  expect((await app.inject({ method: "GET", url: clip, headers: { range: "bytes=50-10" } })).statusCode).toBe(200);
+});
+
+test("big footage goes out in parts of at most 4 MB, read from the database part by part", async () => {
+  const video = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(6 * 1024 * 1024, 3)]);
+  video[5 * 1024 * 1024] = 9;
+  const { cookie } = await signUp(app);
+  const req = client(app, cookie);
+  const id = (await req("POST", "/api/workspaces", { name: "Big Clip Co", template: "head-only" })).json().id as string;
+  const body = multipart({ name: `B${Math.random()}`, source: "folder" }, [["index.html", "index.html", "<h1>Film</h1>"], ["public/big.mp4", "big.mp4", video]]);
+  const pid = (await app.inject({ method: "POST", url: `/api/workspaces/${id}/projects/upload`, payload: body.payload, headers: { ...body.headers, cookie, origin: ORIGIN } })).json().projectId as string;
+  const { url } = (await req("POST", `/api/workspaces/${id}/projects/${pid}/preview-token`)).json();
+  const clip = url.replace("index.html", "public/big.mp4");
+  const open = await app.inject({ method: "GET", url: clip, headers: { range: "bytes=0-" } });
+  expect(open.statusCode).toBe(206);
+  expect(open.headers["content-range"]).toBe(`bytes 0-${4 * 1024 * 1024 - 1}/${video.length}`);
+  expect(open.headers["cache-control"]).toBe("private, max-age=3600");
+  const later = await app.inject({ method: "GET", url: clip, headers: { range: `bytes=${5 * 1024 * 1024}-${5 * 1024 * 1024 + 3}` } });
+  expect([...Buffer.from(later.rawPayload)]).toEqual([9, 3, 3, 3]);
 });

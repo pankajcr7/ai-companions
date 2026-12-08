@@ -7,7 +7,7 @@ import ffmpegPath from "ffmpeg-static";
 import { afterAll, expect, test } from "vitest";
 import { prisma } from "../src/db.js";
 import { addFiles } from "../src/files/service.js";
-import { lookAtVideo } from "../src/files/video.js";
+import { lookAtVideo, parseInfo } from "../src/files/video.js";
 import { attachmentTools, projectTools } from "../src/harness/tools.js";
 import { client, makeApp, signUp } from "./helpers.js";
 
@@ -29,6 +29,25 @@ test("the team sees a video's length, size, frame rate, sound and frames spread 
     expect(i.data.startsWith("/9j/")).toBe(true);
   }
   expect(look.text).toMatch(/frames at 0\.\d s, .* 1\.\d s/);
+});
+
+test("a recording without a stored length, and footage too big to decode here, are still described", () => {
+  const webcam = "Input #0, matroska,webm, from 'in.webm':\n  Duration: N/A, start: 0.000000, bitrate: N/A\n  Stream #0:0: Video: vp8, yuv420p, 1280x720, SAR 1:1 DAR 16:9, 30 fps\n  Stream #0:1: Audio: opus, 48000 Hz";
+  expect(parseInfo(webcam)).toEqual({ duration: null, width: 1280, height: 720, fps: 30, sound: true });
+  const phone = "  Duration: 00:00:05.00, start: 0.000000\n  Stream #0:0: Video: hevc, yuv420p, 3840x2160, 30 fps\n    displaymatrix: rotation of -90.00 degrees";
+  expect(parseInfo(phone)).toMatchObject({ duration: 5, width: 2160, height: 3840 });
+});
+
+test("videos the browser made (Download MP4) can be looked at too", async () => {
+  const look = await lookAtVideo(await readFile(new URL("./fixtures/browser-export.mp4", import.meta.url)), "Reel.mp4");
+  expect(look.text).toContain("Reel.mp4: 2.0 s, 640×360, 30 fps, with sound");
+  expect(look.images.length).toBe(6);
+});
+
+test("looking stops when the task does", async () => {
+  const ctl = new AbortController();
+  ctl.abort();
+  expect((await lookAtVideo(await testVideo(), "clip.mp4", ctl.signal)).images).toEqual([]);
 });
 
 test("a damaged video is described plainly instead of failing", async () => {

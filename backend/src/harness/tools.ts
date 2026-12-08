@@ -79,7 +79,9 @@ export function projectTools(project: Project, o: { write: ((w: Write) => Promis
       argsHelp: '{"path": file, "offset"?: number}',
       args: z.object({ path: z.string().min(1).max(500), offset: z.number().int().min(0).optional() }),
       label: (a) => a.path,
-      run: async (a) => {
+      // Looking at a video runs ffmpeg several times on a small server.
+      timeoutMs: 90_000,
+      run: async (a, signal) => {
         const { path, e } = await fileAt(a.path);
         if (!e || e.kind !== "file" || !e.blobHash) throw new ToolError(`There is no file at ${path}. Use list_files to see what exists.`);
         let text: string;
@@ -89,7 +91,7 @@ export function projectTools(project: Project, o: { write: ((w: Write) => Promis
           const data = await readBytes(project, e);
           const type = detect(e.path, data);
           // A video comes back as its length, size and a few frames to look at.
-          if (type?.kind === "video") return lookAtVideo(data, e.path);
+          if (type?.kind === "video") return lookAtVideo(data, e.path, signal);
           if (type?.kind === "image") {
             if (!imageFits(e.size)) return `${e.path} is an image too large to show (${(e.size / 1024 / 1024).toFixed(1)} MB).`;
             return { text: `${e.path} (image, ${Math.ceil(e.size / 1024)} KB)`, images: [{ mime: type.mime, data: data.toString("base64") }] };
@@ -221,9 +223,10 @@ export function attachmentTools(atts: Attachment[]): Tool[] {
       argsHelp: '{"name": file name, "offset"?: number}',
       args: z.object({ name: z.string().min(1).max(300), offset: z.number().int().min(0).optional() }),
       label: (a) => a.name,
-      run: async (a) => {
+      timeoutMs: 90_000,
+      run: async (a, signal) => {
         const att = find(a.name);
-        if (att.kind === "video") return lookAtVideo(await getBlob(att.blobHash), att.name);
+        if (att.kind === "video") return lookAtVideo(await getBlob(att.blobHash), att.name, signal);
         if (att.kind === "image") {
           const data = await getBlob(att.viewHash ?? att.blobHash);
           if (!imageFits(data.length)) return `${att.name} is an image too large to show (${(data.length / 1024 / 1024).toFixed(1)} MB).`;

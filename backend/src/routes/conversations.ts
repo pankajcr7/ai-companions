@@ -157,7 +157,7 @@ export async function conversationRoutes(app: FastifyInstance) {
       headInstructions(nova, workspace.name, null, await loadRoster(id)),
       conversationGoalsContext(goals.map((g) => ({ text: g.text, status: g.status, summary: g.summary, tasks: g.tasks.map((t) => ({ title: t.title, agentName: t.agent.name, status: t.status, result: t.result })) }))),
       // Pages written in chat follow the same design rules as the team's work; video work follows the video guide.
-      isVideoWork(recent, chatFiles.map((f) => f.name)) ? VIDEO_GUIDE : isVisual(recent) ? DESIGN_GUIDE : "",
+      isVideoWork(recent, { attachments: chatFiles.map((f) => f.name) }) ? VIDEO_GUIDE : isVisual(recent) ? DESIGN_GUIDE : "",
     ]
       .filter(Boolean)
       .join("\n\n");

@@ -8,7 +8,7 @@ const OFFICE: Record<string, string> = {
 };
 const starts = (d: Buffer, hex: string) => d.subarray(0, hex.length / 2).equals(Buffer.from(hex, "hex"));
 // ISO media "ftyp" brands that are video (not HEIC/AVIF pictures or M4A audio, which share the box).
-const VIDEO_BRANDS = new Set(["isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "M4VH", "M4VP", "qt  ", "3gp4", "3gp5", "3gp6", "3g2a", "dash", "mmp4", "msnv", "XAVC"]);
+const VIDEO_BRANDS = new Set(["isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "M4VH", "M4VP", "qt  ", "3gp4", "3gp5", "3gp6", "3g2a", "dash", "mmp4", "MSNV", "XAVC"]);
 
 /** A video file from its first bytes: MP4, M4V or MOV (an "ftyp" box), or WebM. */
 export function videoType(d: Buffer): string | null {

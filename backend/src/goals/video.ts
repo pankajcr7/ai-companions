@@ -43,9 +43,18 @@ When you finish
 
 export const VIDEO_PLAN = `VIDEO GOALS: plan the video as a Remotion project made by the team (the video guide below is what the companion follows). Usually one task builds or edits the video, given to the companion best at design or motion; add one task for a script or caption text only when the owner gave none. Each task names the clips in public/ to use, the format (size and length), and the scenes in order. Acceptance criteria are checkable by reading the code: "Root has a 1080×1920 composition of 20 s", "public/trip.mp4 trimmed to 1.5–6 s", "the end card says …".`;
 
-const VIDEO_WORDS = /\b(videos?|reels?|shorts|tiktok|youtube video|footage|montage|trailer|teaser|motion graphics|explainer video|vlog|b-roll|subtitles|mp4|mov|webm|remotion)\b/i;
+const VIDEO_WORDS = /\b(videos?|reels?|tiktok|youtube|footage|montage|motion graphics|vlog|b-roll|subtitles|instagram stor(?:y|ies)|story ad|mp4|mov|webm|remotion)\b/i;
+// A website that merely shows a video isn't video work, unless the words ask for a video to be made.
+const WEB_WORDS = /\b(website|web site|landing page|home ?page|web ?page|online store|web shop|site)\b/i;
+const MAKE_VIDEO = /\b(make|create|produce|edit|cut|trim|render|film|turn)\b[^.!?\n]{0,40}\b(videos?|reels?|clips?|footage|youtube|tiktok)\b/i;
 const EDIT_WORDS = /\b(edit|trim|cut|shorten|shorter|caption|subtitle|clip|intro|outro|music|sound|title|logo|speed|slow motion|zoom|transition)\b/i;
 const VIDEO_FILE = /\.(mp4|m4v|mov|webm)$/i;
+const REMOTION_PROJECT = /(^|\/)(remotion\.config\.[cm]?[jt]s|src\/Root\.[jt]sx?)$/;
 
-/** Video work: the words say so, or the owner asks for an edit and the project or chat has video files. */
-export const isVideoWork = (text: string, paths: string[] = []) => VIDEO_WORDS.test(text) || (EDIT_WORDS.test(text) && paths.some((p) => VIDEO_FILE.test(p)));
+/**
+ * Video work: the words ask for a video; or they ask for an edit and a video is attached, or the project is already a
+ * video (Remotion) project. A website that has a video file in it is not video work.
+ */
+export const isVideoWork = (text: string, o: { attachments?: string[]; projectPaths?: string[] } = {}) =>
+  (VIDEO_WORDS.test(text) && (!WEB_WORDS.test(text) || MAKE_VIDEO.test(text))) ||
+  (EDIT_WORDS.test(text) && ((o.attachments ?? []).some((n) => VIDEO_FILE.test(n)) || (o.projectPaths ?? []).some((p) => REMOTION_PROJECT.test(p))));

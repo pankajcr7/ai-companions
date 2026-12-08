@@ -28,6 +28,13 @@ export async function getBlob(hash: string): Promise<Buffer> {
   return row ? Buffer.from(row.data) : readFile(onDisk);
 }
 
+/** Part of a stored file, read without loading the rest: videos are read in parts as they play. */
+export async function blobSlice(hash: string, start: number, length: number): Promise<Buffer> {
+  const rows = await prisma.$queryRaw<{ part: Uint8Array }[]>`SELECT substring("data" FROM ${start + 1}::int FOR ${length}::int) AS part FROM "Blob" WHERE "hash" = ${hash}`;
+  // Files saved on disk before contents moved to the database are read whole.
+  return rows[0] ? Buffer.from(rows[0].part) : (await getBlob(hash)).subarray(start, start + length);
+}
+
 export function isTextContent(buf: Buffer): boolean {
   if (buf.subarray(0, 8192).includes(0)) return false;
   try {
