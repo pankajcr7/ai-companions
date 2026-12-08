@@ -9,6 +9,7 @@ import { requirePath } from "../files/service.js";
 import { exclusionReason } from "../files/rules.js";
 import type { Loaded } from "../goals/context.js";
 import { type Entry, listEntries, readBytes, readText } from "../files/source.js";
+import { lookAtVideo } from "../files/video.js";
 import { HttpError } from "../http.js";
 import { ToolError, type Tool } from "./loop.js";
 import { hostOf, lookAtWebsite, studyWebsite } from "./site.js";
@@ -74,7 +75,7 @@ export function projectTools(project: Project, o: { write: ((w: Write) => Promis
     },
     {
       name: "read_file",
-      purpose: `Reads a project file, ${READ_CHARS} characters at a time.`,
+      purpose: `Reads a project file, ${READ_CHARS} characters at a time; an image comes back as a picture, a video as its length and frames.`,
       argsHelp: '{"path": file, "offset"?: number}',
       args: z.object({ path: z.string().min(1).max(500), offset: z.number().int().min(0).optional() }),
       label: (a) => a.path,
@@ -87,6 +88,8 @@ export function projectTools(project: Project, o: { write: ((w: Write) => Promis
           // Images come back as pictures; PDF and Office files as their text; anything else stays unreadable.
           const data = await readBytes(project, e);
           const type = detect(e.path, data);
+          // A video comes back as its length, size and a few frames to look at.
+          if (type?.kind === "video") return lookAtVideo(data, e.path);
           if (type?.kind === "image") {
             if (!imageFits(e.size)) return `${e.path} is an image too large to show (${(e.size / 1024 / 1024).toFixed(1)} MB).`;
             return { text: `${e.path} (image, ${Math.ceil(e.size / 1024)} KB)`, images: [{ mime: type.mime, data: data.toString("base64") }] };
@@ -214,12 +217,13 @@ export function attachmentTools(atts: Attachment[]): Tool[] {
     },
     {
       name: "read_attachment",
-      purpose: `Reads an attached file, ${READ_CHARS} characters at a time; an image comes back as a picture.`,
+      purpose: `Reads an attached file, ${READ_CHARS} characters at a time; an image comes back as a picture, a video as its length and frames.`,
       argsHelp: '{"name": file name, "offset"?: number}',
       args: z.object({ name: z.string().min(1).max(300), offset: z.number().int().min(0).optional() }),
       label: (a) => a.name,
       run: async (a) => {
         const att = find(a.name);
+        if (att.kind === "video") return lookAtVideo(await getBlob(att.blobHash), att.name);
         if (att.kind === "image") {
           const data = await getBlob(att.viewHash ?? att.blobHash);
           if (!imageFits(data.length)) return `${att.name} is an image too large to show (${(data.length / 1024 / 1024).toFixed(1)} MB).`;
