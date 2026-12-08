@@ -45,7 +45,7 @@ test("members get a preview link that serves the project's files in a sandbox", 
   const page = await app.inject({ method: "GET", url });
   expect(page.statusCode).toBe(200);
   expect(page.headers["content-type"]).toBe("text/html; charset=utf-8");
-  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms");
+  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms allow-downloads");
   expect(page.headers["x-content-type-options"]).toBe("nosniff");
   expect(page.body).toContain("<h1>Crumb</h1>");
   const css = await app.inject({ method: "GET", url: url.replace("index.html", "style.css") });
@@ -105,7 +105,7 @@ test("a React or Next.js project previews as a live app: one page that builds it
   const page = await app.inject({ method: "GET", url: res.json().url });
   expect(page.statusCode).toBe(200);
   expect(page.headers["content-type"]).toBe("text/html; charset=utf-8");
-  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms");
+  expect(page.headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms allow-downloads");
   expect(page.body).toContain("https://cdn.jsdelivr.net/npm/esbuild-wasm@0.28.2/esm/browser.min.js");
   expect(page.body).toContain("startPreview(");
   expect(page.body).toContain('"src/App.jsx"');
@@ -129,4 +129,28 @@ test("an app in a folder previews from that folder; plain sites and non-apps kee
   const asked = await site.req("POST", endpoint, { path: "__app__" });
   expect(asked.statusCode).toBe(404);
   expect(asked.json().error.message).toBe("This project isn't a React or Next.js app.");
+});
+
+test("footage plays in previews: partial requests, readable by the sandboxed page, which may download", async () => {
+  const video = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(5000, 7)]);
+  const { cookie } = await signUp(app);
+  const req = client(app, cookie);
+  const id = (await req("POST", "/api/workspaces", { name: "Clip Co", template: "head-only" })).json().id as string;
+  const body = multipart({ name: `V${Math.random()}`, source: "folder" }, [["index.html", "index.html", "<h1>Film</h1>"], ["public/clip.mp4", "clip.mp4", video]]);
+  const pid = (await app.inject({ method: "POST", url: `/api/workspaces/${id}/projects/upload`, payload: body.payload, headers: { ...body.headers, cookie, origin: ORIGIN } })).json().projectId as string;
+  const { url } = (await req("POST", `/api/workspaces/${id}/projects/${pid}/preview-token`)).json();
+  expect((await app.inject({ method: "GET", url })).headers["content-security-policy"]).toBe("sandbox allow-scripts allow-forms allow-downloads");
+  const clip = url.replace("index.html", "public/clip.mp4");
+  const whole = await app.inject({ method: "GET", url: clip });
+  expect(whole.statusCode).toBe(200);
+  expect(whole.headers["content-type"]).toBe("video/mp4");
+  expect(whole.headers["accept-ranges"]).toBe("bytes");
+  expect(whole.headers["access-control-allow-origin"]).toBe("*");
+  const part = await app.inject({ method: "GET", url: clip, headers: { range: "bytes=100-199" } });
+  expect(part.statusCode).toBe(206);
+  expect(part.headers["content-range"]).toBe(`bytes 100-199/${video.length}`);
+  expect(Buffer.from(part.rawPayload).equals(video.subarray(100, 200))).toBe(true);
+  const tail = await app.inject({ method: "GET", url: clip, headers: { range: "bytes=-50" } });
+  expect(tail.headers["content-range"]).toBe(`bytes ${video.length - 50}-${video.length - 1}/${video.length}`);
+  expect((await app.inject({ method: "GET", url: clip, headers: { range: `bytes=${video.length + 10}-` } })).statusCode).toBe(416);
 });

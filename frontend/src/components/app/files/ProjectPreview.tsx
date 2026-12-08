@@ -71,7 +71,7 @@ function PreviewContent({ base, path, title }: { base: string; path: string; tit
     {/* eslint-disable-next-line @next/next/no-img-element -- private project output */}
     <img src={`${base}/download?path=${encodeURIComponent(path)}`} alt={path} />
   </div>;
-  if (kind === "website") return url ? <iframe src={url} title={`Preview of ${title}`} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" /> : <div className="studio-preview-loading" aria-busy="true" aria-label="Loading website" />;
+  if (kind === "website") return url ? <iframe src={url} title={`Preview of ${title}`} sandbox="allow-scripts allow-forms allow-downloads" referrerPolicy="no-referrer" /> : <div className="studio-preview-loading" aria-busy="true" aria-label="Loading website" />;
   if (isText) return content !== null ? <div className="studio-text-preview">{/\.md$/i.test(path) ? <RichText text={content} /> : <pre>{content}</pre>}</div> : <div className="studio-preview-loading" aria-busy="true" aria-label="Loading document" />;
   return <div className="studio-preview-empty"><FileText size={40} weight="duotone" /><h3>{path.split("/").pop()}</h3><p>Download this file to open it in your preferred app.</p><a href={`${base}/download?path=${encodeURIComponent(path)}`} className="studio-primary">Download file</a></div>;
 }

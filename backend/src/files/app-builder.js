@@ -317,19 +317,46 @@ import { createRoot } from "react-dom/client";
 import { Player } from ${JSON.stringify(npmUrl("@remotion/player"))};
 import { __compositions } from "remotion-shim";
 import * as project from "app-file:${entry.replace(/^\.\//, "")}";
-// staticFile("x") reads from public/, as in Remotion Studio.
-window.remotion_staticBase = ${JSON.stringify(assetBase + "public")};
+// Download MP4 draws the video frame by frame in the browser and encodes it there (Remotion's web renderer).
+const loadRenderer = () => import(${JSON.stringify(npmUrl("@remotion/web-renderer"))});
+// staticFile("x") reads from public/, as in Remotion Studio. A path from the site's root: Remotion adds a leading "/".
+window.remotion_staticBase = new URL(${JSON.stringify(assetBase + "public")}).pathname;
 const Root = globalThis.__previewRemotionRoot ?? project.default ?? project.RemotionRoot ?? null;
 function Video() {
   const [list, setList] = useState([]);
   const [pick, setPick] = useState(0);
+  const [save, setSave] = useState(null);
+  async function download(c) {
+    setSave({ progress: 0 });
+    try {
+      const { renderMediaOnWeb } = await loadRenderer();
+      const component = c.component ?? (c.lazyComponent ? (await c.lazyComponent()).default : null);
+      const props = c.defaultProps ?? {};
+      const result = await renderMediaOnWeb({
+        composition: { id: c.id, component, durationInFrames: c.durationInFrames ?? 150, fps: c.fps ?? 30, width: c.width ?? 1920, height: c.height ?? 1080, defaultProps: props },
+        inputProps: props,
+        onProgress: (p) => setSave({ progress: p.progress ?? 0 }),
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await result.getBlob());
+      link.download = c.id + ".mp4";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setSave(null);
+    } catch (e) {
+      setSave({ error: String((e && e.message) || e) });
+    }
+  }
   useLayoutEffect(() => setList([...__compositions.values()]), []);
   const c = list[pick];
   const stage = !c ? (list.length === 0 && Root ? null : h("p", { style: { padding: "2rem" } }, "No video found: add a <Composition> and call registerRoot().")) : h(Fragment, null,
     h("div", { style: { display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", justifyContent: "center" } },
       h("strong", null, "Video preview"),
       list.length > 1 ? h("select", { value: pick, onChange: (e) => setPick(Number(e.target.value)), "aria-label": "Video", style: { font: "inherit", padding: "4px 8px", borderRadius: "8px" } }, list.map((x, i) => h("option", { key: x.id, value: i }, x.id))) : h("span", null, c.id),
-      h("span", { style: { color: "#9aa1ad", fontSize: "13px" } }, (c.width ?? 1920) + "×" + (c.height ?? 1080) + " · " + ((c.durationInFrames ?? 150) / (c.fps ?? 30)).toFixed(1) + "s")),
+      h("span", { style: { color: "#9aa1ad", fontSize: "13px" } }, (c.width ?? 1920) + "×" + (c.height ?? 1080) + " · " + ((c.durationInFrames ?? 150) / (c.fps ?? 30)).toFixed(1) + "s"),
+      h("button", { type: "button", disabled: !!save && !save.error, onClick: () => download(c), style: { font: "inherit", fontWeight: 600, padding: "6px 12px", borderRadius: "8px", border: 0, background: "#a6ff00", color: "#0b0d10", cursor: "pointer" } }, save && !save.error ? "Making MP4… " + Math.round(save.progress * 100) + "%" : "Download MP4")),
+    save && save.error ? h("p", { role: "alert", style: { color: "#ffb4a8", margin: 0, maxWidth: "720px", textAlign: "center" } }, "Couldn't make the MP4: " + save.error) : null,
     h(Player, { key: c.id, ...(c.lazyComponent ? { lazyComponent: c.lazyComponent } : { component: c.component }), durationInFrames: c.durationInFrames ?? 150, fps: c.fps ?? 30, compositionWidth: c.width ?? 1920, compositionHeight: c.height ?? 1080, inputProps: c.defaultProps ?? {}, controls: true, loop: true, style: { width: "100%", maxWidth: "calc(78vh * " + (c.width ?? 1920) / (c.height ?? 1080) + ")", borderRadius: "12px", overflow: "hidden", background: "#000" } }));
   return h("main", { style: { minHeight: "100vh", boxSizing: "border-box", padding: "18px", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px", background: "#0b0d10", color: "#eef0f3", fontFamily: "system-ui, sans-serif" } },
     Root ? h("div", { hidden: true }, h(Root)) : null, stage);

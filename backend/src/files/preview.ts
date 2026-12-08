@@ -98,6 +98,14 @@ export function appPage(files: Record<string, string>): string {
 <script type="application/json" id="__preview_files">${data}</script>
 <script type="module">
 import * as esbuild from "${ESBUILD}/esm/browser.min.js";
+// The preview has no origin of its own, so the browser refuses it storage; apps and libraries that use it get an
+// in-memory stand-in instead of an error.
+for (const k of ["localStorage", "sessionStorage"]) {
+  try { window[k].length; } catch {
+    const m = new Map();
+    Object.defineProperty(window, k, { configurable: true, value: { getItem: (x) => (m.has(String(x)) ? m.get(String(x)) : null), setItem: (x, v) => void m.set(String(x), String(v)), removeItem: (x) => void m.delete(String(x)), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } } });
+  }
+}
 ${builder}
 startPreview({ esbuild, wasmURL: "${ESBUILD}/esbuild.wasm", files: JSON.parse(document.getElementById("__preview_files").textContent), assetBase: new URL("./", location.href).href });
 </script></body></html>`;

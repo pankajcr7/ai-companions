@@ -144,6 +144,9 @@ test("a Remotion video project previews in Remotion's Player, with its fonts, sh
   expect(out.js).toContain("https://esm.sh/@remotion/player@4.0.242?deps=react@18.3.1,react-dom@18.3.1");
   expect(out.js).toContain("https://esm.sh/remotion@4.0.242?deps=react@18.3.1,react-dom@18.3.1");
   expect(out.js).toContain("Hello video");
+  // Download MP4 renders the chosen video in the browser, with Remotion's renderer at the project's version.
+  expect(out.js).toContain("Download MP4");
+  expect(out.js).toContain("https://esm.sh/@remotion/web-renderer@4.0.242?deps=react@18.3.1,react-dom@18.3.1");
   // Package stylesheets come from jsDelivr as files, with the fonts they point to.
   expect(out.js).toContain("https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.1.0/latin-500.css");
   expect(out.body).toContain('<div id="root"></div>');

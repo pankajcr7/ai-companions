@@ -29,7 +29,7 @@ export function PreviewDialog({ projectApi, title, onClose }: { projectApi: stri
         </div>
         {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
         {!url && !error && <div className="flex-1 animate-pulse rounded-[8px] bg-bg" aria-busy="true" />}
-        {url && <iframe key={nonce} src={url} title={`Preview of ${title}`} sandbox="allow-scripts allow-forms" className="min-h-0 w-full flex-1 rounded-[8px] border border-line bg-white" />}
+        {url && <iframe key={nonce} src={url} title={`Preview of ${title}`} sandbox="allow-scripts allow-forms allow-downloads" className="min-h-0 w-full flex-1 rounded-[8px] border border-line bg-white" />}
       </div>
     </dialog>
   );
