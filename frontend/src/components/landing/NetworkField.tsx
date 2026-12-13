@@ -19,9 +19,10 @@ export function NetworkField() {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const still =
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.innerWidth < 640 || (navigator.hardwareConcurrency ?? 8) <= 4;
-    const paused = () => document.documentElement.dataset.motion === "off";
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const compact = window.matchMedia("(max-width: 639px)");
+    const paused = () => reduced.matches || compact.matches || (navigator.hardwareConcurrency ?? 8) <= 4 ||
+      document.documentElement.dataset.motion === "off";
     let w = 0;
     let h = 0;
     let dots: Dot[] = [];
@@ -45,7 +46,7 @@ export function NetworkField() {
 
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
-      if (!still && !paused()) {
+      if (!paused()) {
         for (const d of dots) {
           d.x = (d.x + d.vx + w) % w;
           d.y = (d.y + d.vy + h) % h;
@@ -106,6 +107,7 @@ export function NetworkField() {
       draw();
     };
     const onMove = (e: PointerEvent) => {
+      if (!visible || paused()) return;
       const r = canvas.getBoundingClientRect();
       pointer.x = e.clientX - r.left;
       pointer.y = e.clientY - r.top;
@@ -114,14 +116,17 @@ export function NetworkField() {
     const onLeave = () => void (pointer.on = false);
 
     // Runs only while on screen.
-    let visible = true;
+    let visible = false;
     let frame = 0;
     const loop = () => {
-      frame = visible && !document.hidden ? requestAnimationFrame(loop) : 0;
       draw();
+      frame = requestAnimationFrame(loop);
     };
     const wake = () => {
-      if (!still && !frame && visible && !document.hidden) frame = requestAnimationFrame(loop);
+      if (!visible || document.hidden || paused()) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!frame) frame = requestAnimationFrame(loop);
     };
     const seen = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -133,17 +138,20 @@ export function NetworkField() {
     canvas.style.opacity = "1";
     seen.observe(canvas);
     sized.observe(canvas);
-    if (!still) {
-      window.addEventListener("pointermove", onMove, { passive: true });
-      document.documentElement.addEventListener("pointerleave", onLeave);
-      document.addEventListener("visibilitychange", wake);
-      wake();
-    }
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("motionchange", wake);
+    reduced.addEventListener("change", wake);
+    compact.addEventListener("change", wake);
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    document.addEventListener("visibilitychange", wake);
     return () => {
       cancelAnimationFrame(frame);
       seen.disconnect();
       sized.disconnect();
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("motionchange", wake);
+      reduced.removeEventListener("change", wake);
+      compact.removeEventListener("change", wake);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", wake);
     };

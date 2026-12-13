@@ -1,0 +1,59 @@
+/* Each original plush portrait starts in the hero, then settles in an inline slot. */
+.kt-section {
+  --kt-screen:100vh;
+  --kt-hold:52vh;
+  background:#f7f7f6;
+  border-bottom:1px solid #d9d9d6;
+}
+@supports(height:100svh) {
+  .kt-section { --kt-screen:100svh; --kt-hold:52svh; }
+}
+.kt-stage {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  min-height:clamp(330px,65vh,610px);
+  padding:clamp(44px,8vw,119px) clamp(18px,5.6vw,95px);
+}
+.kt-title {
+  color:#111;
+  font:520 clamp(46px,5.65vw,89px)/1.16 var(--ac-type);
+  letter-spacing:-.07em;
+  max-width:min(100%,1140px);
+  margin:0 auto;
+  text-align:center;
+  text-wrap:balance;
+}
+.kt-phrase,.kt-pair { white-space:nowrap; }
+.kt-slot {
+  display:inline-block;
+  width:.91em;
+  height:.91em;
+  vertical-align:-.116em;
+  margin-right:.045em;
+  background-size:contain;
+  background-position:center;
+  background-repeat:no-repeat;
+}
+.kt-flight-deck { position:absolute; inset:0; z-index:2; pointer-events:none; display:none; }
+.kt-fly {
+  position:absolute; top:0; left:0; width:128px; height:128px;
+  opacity:0; background-position:center; background-size:contain; background-repeat:no-repeat;
+  transform-origin:center;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .kt-section[data-kt-motion=on] { min-height:calc(var(--kt-screen) + var(--kt-hold)); }
+  .kt-section[data-kt-motion=on] .kt-stage { min-height:var(--kt-screen); position:sticky; top:0; }
+  .kt-section[data-kt-motion=on] .kt-title [data-kt-ink] { color:rgb(17 17 17 / calc(.59 + .41 * var(--kt-ink,1))); }
+  .kt-section[data-kt-motion=on] .kt-slot { opacity:var(--kt-in,1); }
+  .kt-section[data-kt-motion=on] .kt-flight-deck { display:block; }
+  .kh-hero .kt-transferring { opacity:var(--kt-source,0); }
+}
+@media (max-width:689px) {
+  .kt-section { --kt-hold:24vh; }
+  .kt-phrase { white-space:normal; }
+  @supports(height:100svh) { .kt-section { --kt-hold:24svh; } }
+  .kt-title { font-size:clamp(34px,8.7vw,60px); max-width:16ch; line-height:1.19; letter-spacing:-.065em; }
+  .kt-stage { padding:clamp(40px,8vw,65px) clamp(15px,4.4vw,30px); min-height:clamp(285px,49vh,460px); }
+}

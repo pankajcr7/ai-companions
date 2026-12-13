@@ -10,25 +10,41 @@ type Chip = { label: string; icon: React.ReactNode };
  * The hero's robot, built in 3D from simple shapes: a glossy white hover-bot with a glass face and lime eyes.
  * It waves hello, blinks, follows the pointer with its head, and hovers. Given chips, a lime ring orbits its waist
  * and the chips ride it: bigger and lit at the front, faded and behind the robot at the back.
- * It loads after the page is shown; without WebGL the space stays empty, and it holds still for people who turn motion off.
+ * The host stays transparent until the first frame so the server-rendered pose can cover slow or unavailable WebGL.
  */
-export function RobotModel({ className = "", chips = [] }: { className?: string; chips?: Chip[] }) {
+export function RobotModel({ className = "", chips = [], studio = false }: { className?: string; chips?: Chip[]; studio?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const host = ref.current;
     if (!host) return;
     let stop = () => {};
     let cancelled = false;
-    Promise.all([import("three"), import("three/examples/jsm/environments/RoomEnvironment.js")])
+    const boot = () => Promise.all([import("three"), import("three/examples/jsm/environments/RoomEnvironment.js")])
       .then(([THREE, { RoomEnvironment }]) => {
-        if (!cancelled) stop = start(THREE, host, new RoomEnvironment());
+        if (cancelled) return;
+        const room = new RoomEnvironment();
+        try {
+          stop = start(THREE, host, room, studio);
+        } finally {
+          room.dispose();
+        }
       })
       .catch(() => {});
+    const nearby = studio && typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting || cancelled) return;
+        observer.disconnect();
+        void boot();
+      }, { rootMargin: "200px" })
+      : null;
+    if (nearby) nearby.observe(host);
+    else void boot();
     return () => {
       cancelled = true;
+      nearby?.disconnect();
       stop();
     };
-  }, []);
+  }, [studio]);
   return (
     <div ref={ref} aria-hidden="true" className={`opacity-0 transition-opacity duration-1000 ${className}`}>
       {chips.map((c) => (
@@ -46,7 +62,7 @@ export function RobotModel({ className = "", chips = [] }: { className?: string;
 }
 
 /** The robot's parts, so the animation can move them. */
-function build(THREE: Three) {
+function build(THREE: Three, studio: boolean) {
   const shell = new THREE.MeshPhysicalMaterial({ color: 0xf4f1ee, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.05, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x2c2629, roughness: 0.35, metalness: 0.8 });
@@ -70,8 +86,14 @@ function build(THREE: Three) {
     [0.26, 0.62],
     [0, 0.64],
   ].map(([x, y]) => new THREE.Vector2(x, y));
-  robot.add(mesh(new THREE.LatheGeometry(profile, 64), shell));
-  const bar = mesh(new THREE.CapsuleGeometry(0.03, 0.26, 4, 12), light, 0, 0.12, 0.7);
+  const contour = studio ? new THREE.SplineCurve(profile).getPoints(48) : profile;
+  robot.add(mesh(new THREE.LatheGeometry(contour, 64), shell));
+  if (studio) {
+    const bezel = mesh(new THREE.CapsuleGeometry(0.049, 0.29, 5, 16), metal, 0, 0.12, 0.69);
+    bezel.rotation.z = Math.PI / 2;
+    robot.add(bezel);
+  }
+  const bar = mesh(new THREE.CapsuleGeometry(studio ? 0.023 : 0.03, 0.26, 4, 12), light, 0, 0.12, studio ? 0.738 : 0.7);
   bar.rotation.z = Math.PI / 2;
   robot.add(bar);
   robot.add(mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.2, 24), metal, 0, 0.72, 0));
@@ -117,19 +139,22 @@ function build(THREE: Three) {
   // Hover: a lime ring and light under the body (the soft glow around it is CSS, so it is never cut at the canvas edge).
   const ring = mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 40), light, 0, -1.02, 0);
   ring.rotation.x = Math.PI / 2;
-  const thrust = new THREE.PointLight(0xa6ff00, 4, 3);
+  const thrust = studio ? new THREE.PointLight(0xc6ff73, 1.5, 2.2) : new THREE.PointLight(0xa6ff00, 4, 3);
   thrust.position.y = -1.2;
   robot.add(ring, thrust);
 
   return { robot, head, arms, eyes };
 }
 
-function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof import("three/examples/jsm/environments/RoomEnvironment.js").RoomEnvironment>) {
-  // Still for people who turn motion off.
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof import("three/examples/jsm/environments/RoomEnvironment.js").RoomEnvironment>, studio: boolean) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const paused = () => reduced.matches || document.documentElement.dataset.motion === "off";
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "low-power" });
+  if (!context) return () => {};
   let renderer: InstanceType<Three["WebGLRenderer"]>;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+    renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true });
   } catch {
     return () => {};
   }
@@ -137,21 +162,23 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // Above the chips riding the back of the orbit, below the ones at the front.
   renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;z-index:10";
-  host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // Studio reflections make the shell read as glossy plastic; a teal rim light sits it in the night.
+  // The studio has a daylight key and a soft reflection from the aperture.
+  // The sign-in scene keeps its original night lighting and pose.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  scene.environmentIntensity = 0.8;
-  scene.add(new THREE.HemisphereLight(0xe6f2ee, 0x08110f, 0.7));
-  const key = new THREE.DirectionalLight(0xf2f7f4, 2);
-  key.position.set(3, 4, 5);
-  const rim = new THREE.DirectionalLight(0x4fb3a9, 3);
-  rim.position.set(-4, 2, -3);
+  const environment = pmrem.fromScene(room, 0.04);
+  scene.environment = environment.texture;
+  pmrem.dispose();
+  scene.environmentIntensity = studio ? 0.68 : 0.8;
+  scene.add(new THREE.HemisphereLight(0xe6f2ee, studio ? 0x384038 : 0x08110f, studio ? 0.6 : 0.7));
+  const key = new THREE.DirectionalLight(studio ? 0xfffef9 : 0xf2f7f4, studio ? 2.1 : 2);
+  key.position.set(studio ? -3 : 3, 4, 5);
+  const rim = new THREE.DirectionalLight(studio ? 0xe3fce9 : 0x4fb3a9, studio ? 3.5 : 3);
+  rim.position.set(studio ? 4 : -4, 2, -3);
   scene.add(key, rim);
 
-  const { robot, head, arms, eyes } = build(THREE);
+  const { robot, head, arms, eyes } = build(THREE, studio);
   scene.add(robot);
 
   // The orbit: a thin lime ring around the waist, tilted toward the camera, with a bead under each chip.
@@ -171,11 +198,12 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
   let h = 0;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0.7, 8);
-  camera.lookAt(0, 0.62, 0);
+  camera.lookAt(0, studio ? 0.68 : 0.62, 0);
 
   const pointer = { x: 0, y: 0 };
   const turn = { x: 0, y: 0 };
   const onMove = (e: PointerEvent) => {
+    if (paused() || !visible || e.pointerType === "touch") return;
     const r = host.getBoundingClientRect();
     pointer.x = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2)));
     pointer.y = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.3)) / (window.innerHeight / 2)));
@@ -192,14 +220,17 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
   let t = 0;
   const draw = () => {
     const dt = Math.min(clock.getDelta(), 0.1);
-    if (!still && document.documentElement.dataset.motion !== "off") t += dt;
-    turn.x += (pointer.x - turn.x) * 0.06;
-    turn.y += (pointer.y - turn.y) * 0.06;
+    if (!paused()) {
+      t += dt;
+      turn.x += (pointer.x - turn.x) * 0.06;
+      turn.y += (pointer.y - turn.y) * 0.06;
+    }
     robot.position.y = Math.sin(t * 1.2) * 0.08;
-    robot.rotation.y = turn.x * 0.22;
-    robot.rotation.z = Math.sin(t * 0.8) * 0.025;
-    head.rotation.y = turn.x * 0.5;
-    head.rotation.x = turn.y * 0.25;
+    robot.rotation.y = studio ? -0.13 + turn.x * 0.18 : turn.x * 0.22;
+    robot.rotation.z = (studio ? 0.065 : 0) + Math.sin(t * 0.8) * 0.025;
+    head.rotation.y = turn.x * (studio ? 0.42 : 0.5);
+    head.rotation.z = studio ? -0.085 : 0;
+    head.rotation.x = turn.y * (studio ? 0.2 : 0.25);
     const lift = ease(0.3, 0.8, t) * (1 - ease(2.6, 3.2, t));
     arms.right.rotation.z = 0.16 + lift * (2.3 + 0.3 * Math.sin(t * 9));
     arms.left.rotation.z = -0.16 - Math.sin(t * 1.2 + 1) * 0.05;
@@ -236,18 +267,21 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
     // Keep the whole robot in frame whatever the box's shape.
     camera.position.z = 8 * Math.max(1, 0.78 / camera.aspect);
     camera.updateProjectionMatrix();
-    if (still) draw();
+    if (paused()) draw();
   };
 
-  // Runs only while on screen.
+  // Don't keep a GPU frame loop alive for a still or hidden sculpture.
   let visible = true;
   let frame = 0;
   const loop = () => {
-    frame = visible && !document.hidden ? requestAnimationFrame(loop) : 0;
     draw();
+    frame = requestAnimationFrame(loop);
   };
   const wake = () => {
-    if (!still && !frame && visible && !document.hidden) frame = requestAnimationFrame(loop);
+    if (paused() || !visible || document.hidden || !host.dataset.ready || context.isContextLost()) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else if (!frame) frame = requestAnimationFrame(loop);
   };
   const seen = new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
@@ -256,21 +290,34 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
   const sized = new ResizeObserver(resize);
 
   resize();
-  draw();
+  if (!paused()) draw();
+  host.appendChild(canvas);
   host.style.opacity = "1";
+  host.dataset.ready = "true";
   seen.observe(host);
   sized.observe(host);
-  if (!still) {
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("visibilitychange", wake);
+  const onLost = () => {
+    delete host.dataset.ready;
+    host.style.opacity = "0";
     wake();
-  }
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+  window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("motionchange", wake);
+  reduced.addEventListener("change", wake);
+  document.addEventListener("visibilitychange", wake);
+  wake();
 
   return () => {
+    delete host.dataset.ready;
+    host.style.opacity = "0";
     cancelAnimationFrame(frame);
     seen.disconnect();
     sized.disconnect();
+    canvas.removeEventListener("webglcontextlost", onLost);
     window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("motionchange", wake);
+    reduced.removeEventListener("change", wake);
     document.removeEventListener("visibilitychange", wake);
     scene.traverse((o) => {
       const m = o as import("three").Mesh;
@@ -279,8 +326,7 @@ function start(THREE: Three, host: HTMLDivElement, room: InstanceType<typeof imp
         (m.material as import("three").Material).dispose();
       }
     });
-    scene.environment?.dispose();
-    pmrem.dispose();
+    environment.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };

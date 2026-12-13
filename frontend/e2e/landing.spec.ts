@@ -1,16 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("the landing hero shows the headline and its buttons over the 3D scenes, without errors", async ({ page }) => {
+test("the landing page presents the five core capabilities without a film or Mission Room", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.locator("h1")).toHaveText(/Hire an\s*AI team/i);
-  await expect(page.getByRole("link", { name: "Create your team" }).first()).toHaveAttribute("href", "/sign-up");
-  await expect(page.getByRole("link", { name: "See it work" }).first()).toHaveAttribute("href", "#product");
-  // Two moving scenes: the team network and the robot.
-  await expect(page.locator("canvas")).toHaveCount(2);
-  await expect(page.getByRole("region", { name: "Bring your own models" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pause motion" })).toBeVisible();
+  await expect(page.getByRole("heading", {level: 1})).toHaveText(/Make anything\s+with\s+Agent Company/);
+  await expect(page.getByRole("link", {name: "Create your team"}).first()).toHaveAttribute("href", "/sign-up");
+  await page.getByRole("link", {name: "Explore capabilities"}).click();
+  const capabilities = page.getByRole("region", {name: "Make it. Edit it. Build it."});
+  await expect(capabilities.locator("article")).toHaveCount(5);
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(page.getByRole("region", {name: "Mission Room"})).toHaveCount(0);
+  await expect(page.locator("#team .ac-still")).toBeAttached();
   expect(errors).toEqual([]);
 });
 

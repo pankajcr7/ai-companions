@@ -1,0 +1,104 @@
+/* Mission Room: one project dossier with a brief sheet and a real sample preview. */
+.ac-landing .ac-lab { padding:0; background:#111 }
+.mr-room {
+  --mr-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --mr-rule:#d5d5d5;
+  --mr-spacing:clamp(16px,2.8cqw,40px);
+  container:mission / inline-size;
+  text-align:left; color:#111; background:#fff; color-scheme:light;
+  font-family:var(--ac-type,system-ui);
+}
+.ac-landing .mr-room :is(button,select):focus-visible { outline:2px solid #111; outline-offset:2px }
+.ac-landing .mr-room :is(.mr-open,.mr-advance,.mr-files button[aria-pressed=true]):focus-visible { outline-color:currentColor; outline-offset:-4px }
+.mr-head { display:grid; grid-template-columns:1fr minmax(175px,25%) auto; align-items:center; gap:clamp(10px,2cqw,28px); padding:13px var(--mr-spacing); min-height:74px; border-bottom:1px solid var(--mr-rule) }
+.mr-identity { display:flex; align-items:center; gap:10px; min-width:0 }
+.mr-mark { display:grid; place-items:center; flex:none; width:34px; height:34px; background:#111; color:#fff }
+.mr-identity h2 { font-size:17px; line-height:1.1; font-weight:650; letter-spacing:-.045em }
+.mr-identity p { margin-top:3px; color:#4d4d4d; font:500 9px/1.15 var(--mr-mono); letter-spacing:.07em; text-transform:uppercase }
+.mr-picker { position:relative; display:flex; gap:12px; align-items:center; min-width:0 }
+.mr-picker>span { color:#4e4e4e; font:500 10px/1 var(--mr-mono); text-transform:uppercase; letter-spacing:.09em }
+.mr-picker select { appearance:none; flex:1; width:0; min-width:0; min-height:44px; padding:4px 24px 4px 10px; background:#f7f7f7; border:1px solid #bbb; color:#111; border-radius:0; font-size:14px }
+.mr-picker svg { position:absolute; pointer-events:none; right:8px }
+.mr-play,.mr-advance,.mr-signoff { display:inline-flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; white-space:nowrap; font-size:13px; font-weight:620 }
+.mr-play { padding:5px 11px; border:1px solid #aaa; color:#111 }
+.mr-play:hover,.mr-signoff:hover { background:#e9e9e9 }
+.mr-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid #111 }
+.mr-controls button { display:flex; align-items:center; justify-content:center; position:relative; gap:9px; min-height:49px; font-size:14px; color:#434343 }
+.mr-controls button+button { border-left:1px solid var(--mr-rule) }
+.mr-controls button span { color:#505050; font:500 10px/1 var(--mr-mono); letter-spacing:.09em }
+.mr-controls button:hover { background:#f2f2f2 }
+.mr-controls button[aria-current=step] { background:#111; border-left-color:#111; color:#fff }
+.mr-controls button[aria-current=step] span { color:#d2d2d2 }
+.mr-controls button[aria-current=step]:focus-visible { outline-color:#fff; outline-offset:-4px }
+.mr-controls i { position:absolute; inset:auto 0 0; height:3px; background:#fff; transform-origin:left; animation:mr-desk-progress linear both }
+.mr-room[data-playback=paused] .mr-controls i { animation-play-state:paused }
+@keyframes mr-desk-progress { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+
+.mr-desk { display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr); min-height:clamp(360px,35cqw,535px) }
+.mr-sheet { display:flex; min-width:0; flex-direction:column; align-items:flex-start; padding:var(--mr-spacing); background:#fafafa; border-right:1px solid var(--mr-rule) }
+.mr-kicker { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; width:100%; padding-bottom:11px; border-bottom:1px solid #c5c5c5; font:500 10px/1.3 var(--mr-mono); letter-spacing:.085em; text-transform:uppercase; color:#444 }
+.mr-kicker span:last-child { margin-left:auto; color:#111 }
+.mr-brief-title,.mr-sheet-title { margin-top:clamp(16px,2.6cqw,39px); max-width:15ch; font-size:clamp(34px,4.15cqw,66px); line-height:.99; font-weight:570; letter-spacing:-.07em; text-wrap:pretty }
+.mr-sheet-title { max-width:none; font-size:clamp(33px,3.45cqw,51px) }
+.mr-context { max-width:44ch; margin:14px 0 19px; color:#4d4d4d; font-size:clamp(14px,1.23cqw,16px); line-height:1.44; text-wrap:pretty }
+.mr-sheet-bottom { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:auto; padding-top:12px }
+.mr-advance,.mr-signoff { padding:6px 12px; border:1px solid #111 }
+.mr-advance { color:#fff; background:#111 }
+.mr-advance:hover { background:#373737 }
+.mr-count { color:#4f4f4f; font:500 10px/1.3 var(--mr-mono); white-space:nowrap }
+.mr-log,.mr-files { width:100%; border-top:1px solid var(--mr-rule) }
+.mr-log li { display:grid; grid-template-columns:25px minmax(0,1fr); gap:6px; min-height:53px; padding:9px 3px; align-items:start; border-bottom:1px solid var(--mr-rule) }
+.mr-log li>span { padding-top:3px; color:#555; font:500 10px/1.2 var(--mr-mono) }
+.mr-log li strong { font-size:14px; font-weight:650 }
+.mr-log li p { color:#484848; font-size:13px; line-height:1.35 }
+.mr-files { margin-top:19px }
+.mr-files button { width:100%; display:grid; grid-template-columns:17px minmax(0,1fr) 16px; gap:8px; align-items:center; text-align:left; min-height:46px; padding:7px 9px; border-bottom:1px solid var(--mr-rule); font:500 13px/1.2 var(--mr-mono) }
+.mr-files button span { overflow-wrap:anywhere }
+.mr-files button:hover { background:#eaeaea }
+.mr-files button[aria-pressed=true] { background:#171717; color:#fff }
+.mr-files button svg:last-child { visibility:hidden }
+.mr-files button[aria-pressed=true] svg:last-child { visibility:visible }
+
+.mr-board { display:grid; align-items:center; min-width:0; padding:var(--mr-spacing); background:#e9e9e9 }
+.mr-window { container-type:inline-size; min-width:0; width:100%; border:1px solid #151515; background:#fff; color:#111 }
+.mr-chrome { display:flex; align-items:center; min-height:41px; gap:7px; padding:5px 12px; border-bottom:1px solid #333; font:500 12px/1.2 var(--mr-mono) }
+.mr-chrome svg { flex:none }
+.mr-chrome span { overflow-wrap:anywhere }
+.mr-chrome small { margin-left:auto; color:#555; font-size:9px; letter-spacing:.07em; white-space:nowrap; text-transform:uppercase }
+.mr-sample { position:relative; aspect-ratio:1.78; min-height:178px; width:100%; overflow:hidden; background:#111; filter:grayscale(1) }
+.mr-open { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; min-height:45px; padding:8px 12px; color:#fff; background:#171717; text-align:left; font-size:13px; font-weight:600 }
+.mr-open:hover { background:#303030 }
+.mr-notes { aspect-ratio:auto; min-height:clamp(170px,36cqw,330px); padding:clamp(15px,5cqw,30px); color:#111; background:#f9f9f9; filter:grayscale(1) }
+.mr-notes small { color:#555; font:500 11px/1.4 var(--mr-mono) }
+.mr-notes h4 { margin:10px 0 14px; font:400 clamp(28px,8cqw,53px)/.98 var(--font-instrument),Georgia,serif; letter-spacing:-.038em }
+.mr-notes p { display:flex; gap:7px; align-items:baseline; font-size:clamp(13px,3.12cqw,16px); line-height:1.42; overflow-wrap:anywhere }
+.mr-notes p svg { flex:none }
+.mr-bottom { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; padding:12px var(--mr-spacing); border-top:1px solid var(--mr-rule); color:#444; font:500 10px/1.25 var(--mr-mono); text-transform:uppercase; letter-spacing:.04em }
+
+@container mission (max-width:740px) {
+  .mr-desk { grid-template-columns:minmax(0,1fr); min-height:0 }
+  .mr-sheet { border-right:0; border-bottom:1px solid var(--mr-rule) }
+  .mr-brief-title { max-width:21ch; font-size:clamp(31px,7.2cqw,49px) }
+  .mr-context { margin:9px 0 12px }
+  .mr-sheet-bottom { padding-top:4px }
+  .mr-board { padding:13px var(--mr-spacing) }
+  .mr-sample { min-height:0; aspect-ratio:1.62 }
+  .mr-files { margin-bottom:12px }
+}
+@container mission (max-width:500px) {
+  .mr-head { grid-template-columns:minmax(0,1fr) auto; padding:10px var(--mr-spacing); gap:8px }
+  .mr-picker { grid-column:1/-1; grid-row:2 }
+  .mr-picker select { font-size:16px }
+  .mr-play { grid-column:2; grid-row:1 }
+  .mr-play-detail { display:none }
+  .mr-controls button { min-height:45px; font-size:13px; gap:5px }
+  .mr-mark { width:29px; height:29px }
+  .mr-identity h2 { font-size:15px }
+  .mr-identity p { font-size:8px }
+  .mr-chrome small { font-size:8px; letter-spacing:0 }
+  .mr-bottom span:last-child:not(:first-child) { font-size:9px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .mr-room .mr-sheet>:is(h3,.mr-log,.mr-files) { animation:mr-desk-enter .32s var(--ac-ease) both }
+  @keyframes mr-desk-enter { from{opacity:.84;transform:translateY(4px)} to{opacity:1;transform:none} }
+}
