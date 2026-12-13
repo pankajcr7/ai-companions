@@ -3,7 +3,7 @@
 import { GoalCompletion } from "./GoalCompletion";
 
 import { useCallback, useEffect, useState } from "react";
-import { X } from "@phosphor-icons/react";
+import { ArrowLeft, ListChecks } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
 import { isActive, STATUS_LABEL, type DraftTask, type GoalDTO } from "@/lib/goals";
 import { canEdit } from "@/lib/types";
@@ -16,6 +16,8 @@ import { FilesCreated } from "./FilesCreated";
 import { GoalChat } from "./GoalChat";
 import { PlanEditor } from "./PlanEditor";
 import { TaskCard } from "./TaskCard";
+import { WorkingIndicator } from "../chat/WorkingIndicator";
+import "./goal-workroom.css";
 
 export function GoalPanel({ goalId, onClose, onWorking, onOpenGoal, onHire }: { goalId: string; onClose: () => void; onWorking: (ids: string[]) => void; onOpenGoal: (id: string) => void; onHire?: (hire: HireSuggestion) => void }) {
   const { snapshot, wsPath } = useWorkspace();
@@ -62,33 +64,34 @@ export function GoalPanel({ goalId, onClose, onWorking, onOpenGoal, onHire }: { 
   const cancel = () => act(() => api(`${path}/cancel`, { method: "POST" }));
   const tokens = goal ? goal.inputTokens + goal.outputTokens : 0;
 
+  const completed = goal?.tasks.filter((task) => task.status === "done").length ?? 0;
   return (
-    <aside aria-label="Team task" className="h-full overflow-auto border-l border-line bg-paper p-5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs uppercase tracking-wide text-muted">Team task</p>
-        <button aria-label="Close" onClick={onClose} className="grid size-9 place-items-center rounded-[8px] hover:bg-bg"><X size={18} /></button>
+    <aside aria-label="Team task" className="gw-room">
+      <div className="gw-nav">
+        <button aria-label="Back to chat" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Back to chat</button>
+        <span><ListChecks size={17} aria-hidden="true" /> Team task</span>
       </div>
-      <h2 className="text-lg font-semibold">{goal?.text ?? "Loading..."}</h2>
-      {goal?.parent && (
-        <button onClick={() => onOpenGoal(goal.parent!.id)} className="mt-1 block max-w-full truncate text-left text-xs text-muted underline">
-          Continues: {goal.parent.text}
-        </button>
-      )}
-      {goal && (
-        <p role="status" className="mt-1 text-sm text-muted">
-          {STATUS_LABEL[goal.status]}
-          {tokens > 0 ? ` · ${tokens.toLocaleString()} tokens` : ""}
-        </p>
-      )}
-      {goal?.newProject && goal.projectName && <p className="text-xs text-muted">New project: {goal.projectName}</p>}
+      <header className="gw-header">
+        <p>{goal?.projectName || "WORKSPACE"}</p>
+        <h1>{goal?.text ?? (error ? "Couldn’t open this task" : "Loading task…")}</h1>
+        {goal?.parent && <button onClick={() => onOpenGoal(goal.parent!.id)} className="gw-parent">Continues: {goal.parent.text}</button>}
+        {goal && <div className="gw-header-meta">
+          <span role="status" className="gw-status" data-status={goal.status}>
+            {isActive(goal.status) && <WorkingIndicator />}
+            {STATUS_LABEL[goal.status]}
+          </span>
+          {goal.tasks.length > 0 && goal.status !== "awaiting_approval" && <span>{completed} of {goal.tasks.length} tasks complete</span>}
+          {tokens > 0 && <span>{tokens.toLocaleString()} tokens</span>}
+        </div>}
+      </header>
       {goal && <GoalCompletion status={goal.status} />}
       {error && <p role="alert" className="mt-3 text-sm text-[#b42318]">{error}</p>}
       {goal?.error && <p className="mt-3 rounded-[10px] bg-[#fde8e6] px-3 py-2 text-sm text-[#7a1b12]">{goal.error}</p>}
-      {goal?.status === "planning" && <div className="mt-4 h-24 animate-pulse rounded-[12px] bg-bg" aria-busy="true" />}
+      {goal?.status === "planning" && <p className="gw-planning">Your team lead is putting together a plan you can review before work starts.</p>}
       {goal?.status === "awaiting_approval" && <PlanEditor goal={goal} editable={editable} busy={busy} onStart={start} onCancel={cancel} />}
       {goal?.summary && (
-        <section className="mt-4 rounded-[12px] bg-bg p-3" aria-label="Nova's summary">
-          <div className="flex items-center justify-between gap-2">
+        <section className="gw-summary" aria-label="Nova's summary">
+          <div className="gw-summary-title">
             <h3 className="text-sm font-semibold">Nova&apos;s summary</h3>
             <div className="flex gap-1">
               <CopyButton text={goal.summary} label="Copy summary" />
@@ -101,8 +104,11 @@ export function GoalPanel({ goalId, onClose, onWorking, onOpenGoal, onHire }: { 
         </section>
       )}
       {goal && <FilesCreated goal={goal} />}
-      {goal && goal.status !== "awaiting_approval" && goal.status !== "planning" &&
-        goal.tasks.map((t) => <TaskCard key={t.id} task={t} edits={goal.edits.filter((e) => e.taskId === t.id)} goalPath={path} editable={editable} onChanged={load} />)}
+      {goal && goal.status !== "awaiting_approval" && goal.status !== "planning" && goal.tasks.length > 0 &&
+        <section className="gw-tasks" aria-label="Companion tasks">
+          <h2>Companion tasks</h2>
+          {goal.tasks.map((t) => <TaskCard key={t.id} task={t} edits={goal.edits.filter((e) => e.taskId === t.id)} goalPath={path} editable={editable} onChanged={load} />)}
+        </section>}
       {goal && ["running", "reviewing", "done", "failed", "cancelled"].includes(goal.status) && (
         <GoalChat goalId={goal.id} goalPath={path} canSend={editable} projectId={goal.projectId} onOpenGoal={onOpenGoal} onHire={onHire} />
       )}

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, CaretDown, ChatCircle, DeviceMobile, Eye, FolderSimple, Globe, PencilLine, Question, UsersThree } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretDown, ChatCircle, ClockCounterClockwise, DeviceMobile, Eye, FolderSimple, Globe, PencilLine, Question, UsersThree, X } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { isActive, type GoalDTO, type GoalListItem } from "@/lib/goals";
 import type { ProjectSummary } from "@/lib/projects";
@@ -21,8 +21,10 @@ import { GoalCard } from "../goals/GoalCard";
 import { ConversationList } from "./ConversationList";
 import { SetupCard } from "./SetupCard";
 import { TeamStrip } from "./TeamStrip";
+import { WorkspaceCast } from "./WorkspaceCast";
 import { ContinueWorking } from "./ContinueWorking";
 import { ProjectPreview, ResultPreviewContext, type PreviewSelection } from "../files/ProjectPreview";
+import "../workspace-history.css";
 
 const EXAMPLES = [
   { title: "Build a website", prompt: "Build a landing page for my bakery", icon: <Globe size={19} /> },
@@ -36,9 +38,20 @@ export function ChatHome() {
   const { snapshot, wsPath, reload } = useWorkspace();
   const editable = canEdit(snapshot.role);
   const head = snapshot.agents.find((a) => a.isHead);
+  const cast = [...(head && head.kind === "ai" && head.status !== "archived" ? [head] : []),
+    ...snapshot.agents.filter((a) => !a.isHead && a.kind === "ai" && a.status === "active")].slice(0, 5);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const sidebar = useAppSidebar();
+  const historyDialog = useRef<HTMLDialogElement>(null);
+  const historyButton = useRef<HTMLButtonElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState<HTMLDivElement | null>(null);
+  const conversationTarget = historyOpen ? historyTarget : sidebar.history;
+  function closeConversationNavigation() {
+    historyDialog.current?.close();
+    sidebar.close();
+  }
   const [creating, setCreating] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [goals, setGoals] = useState<Record<string, GoalDTO>>({});
@@ -127,29 +140,79 @@ export function ChatHome() {
   return (
     <ResultPreviewContext value={{ open: openPreview, requestChanges }}>
     <div className="chat-home studio-chat-workspace" data-preview={!!preview} data-pane={pane}>
-      {sidebar.history && createPortal(
-        <ConversationList activeId={activeId} editable={editable} creating={creating} onOpen={(id) => { setAsk(""); setDraftRequest(null); setActiveId(id); setGoals({}); setChip(""); sidebar.close(); }} onNew={() => { void newChat(); sidebar.close(); }} refreshKey={refreshKey} onDeleted={(id, rest) => {
-          if (id !== activeId) return;
-          setGoals({});
-          setAsk("");
-          setChip("");
-          if (rest[0]) setActiveId(rest[0].id);
-          else if (editable) void newChat();
-          else setActiveId(null);
-        }} />, sidebar.history,
+      {conversationTarget && createPortal(
+        <ConversationList
+          activeId={activeId}
+          editable={editable}
+          creating={creating}
+          onOpen={(id) => {
+            if (id !== activeId) {
+              setAsk("");
+              setDraftRequest(null);
+              setActiveId(id);
+              setGoals({});
+              setChip("");
+            }
+            closeConversationNavigation();
+          }}
+          onNew={() => { void newChat(); closeConversationNavigation(); }}
+          refreshKey={refreshKey}
+          onDeleted={(id, rest) => {
+            if (id !== activeId) return;
+            setGoals({});
+            setAsk("");
+            setDraftRequest(null);
+            setChip("");
+            if (rest[0]) setActiveId(rest[0].id);
+            else if (editable) void newChat();
+            else setActiveId(null);
+          }}
+        />, conversationTarget,
       )}
+      <dialog
+        ref={historyDialog}
+        id="workspace-chat-history"
+        className="chat-history-dialog"
+        aria-labelledby="workspace-chat-history-title"
+        onClose={() => {
+          setHistoryOpen(false);
+          historyButton.current?.focus({ preventScroll: true });
+        }}
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      >
+        <div className="chat-history-surface">
+          <header>
+            <h2 id="workspace-chat-history-title">Chat history</h2>
+            <button type="button" className="workspace-icon-button" aria-label="Close chat history" onClick={() => historyDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+          </header>
+          <div ref={setHistoryTarget} className="chat-history-list-slot" />
+        </div>
+      </dialog>
       {preview && <div className="studio-chat-tabs" role="group" aria-label="Chat workspace view"><button aria-pressed={pane === "chat"} onClick={() => setPane("chat")}><ChatCircle size={16} />Chat</button><button aria-pressed={pane === "preview"} onClick={() => setPane("preview")}><Eye size={16} />Preview</button></div>}
       <div className="studio-chat-columns">
       <section className="chat-panel" aria-label={`Chat with ${name}`}>
         <header className="chat-header" data-working={thinking || !!running}>
           <div className="chat-header-person">
-            <span className="chat-header-avatar">{head ? <CompanionAvatar identity={head.id} look={head.appearance} size={34} /> : <ChatCircle size={24} />}</span>
+            <span className="chat-header-avatar">{head ? <CompanionAvatar agent={head} identity={head.id} look={head.appearance} size={34} /> : <ChatCircle size={24} />}</span>
             <div><p className="text-sm font-semibold">{name}<span className="chat-header-role">Your team lead</span></p><p className="chat-header-status"><span data-ready={headReady} />{running ? "Working with your team" : thinking ? "Working on your message" : headReady ? "Ready to help" : "Let’s finish setup"}</p></div>
           </div>
           <div className="chat-header-actions">
-            {previewProject && <button className="studio-preview-trigger" onClick={() => openPreview({ projectId: previewProject.id, title: previewProject.name, path: previewProject.overview?.cover?.path })}><Eye size={17} /><span>Preview</span></button>}
+            <button
+              ref={historyButton}
+              type="button"
+              className="chat-history-trigger"
+              aria-label="Chat history"
+              aria-haspopup="dialog"
+              aria-controls="workspace-chat-history"
+              aria-expanded={historyOpen}
+              onClick={() => {
+                historyDialog.current?.showModal();
+                setHistoryOpen(true);
+              }}
+            ><ClockCounterClockwise size={17} aria-hidden="true" /><span>History</span></button>
+            {previewProject && <button className="studio-preview-trigger" aria-label="Preview" onClick={() => openPreview({ projectId: previewProject.id, title: previewProject.name, path: previewProject.overview?.cover?.path })}><Eye size={17} /><span>Preview</span></button>}
             <details className="chat-team-menu">
-              <summary><UsersThree size={18} /><span>Your team</span><CaretDown size={12} /></summary>
+              <summary aria-label="Your team"><UsersThree size={18} /><span>Your team</span><CaretDown size={12} /></summary>
               <div className="chat-team-popover"><p className="mb-3 text-sm font-semibold">The people behind your ideas</p><TeamStrip workingIds={workingIds} /></div>
             </details>
             <button className="workspace-icon-button" onClick={() => setShowHelp((v) => !v)} aria-label="How chat works" aria-expanded={showHelp}><Question size={21} /></button>
@@ -158,12 +221,15 @@ export function ChatHome() {
         <ContinueWorking projects={projects} goals={recentGoals} />
         {showHelp && <div className="chat-help"><p><strong>Start with a message.</strong> Ask a question or describe what you want to make. {name} brings in your team when needed and shows you a plan to approve before work starts.</p><Link href={`${base}/team`}>Meet your team<ArrowUpRight size={14} /></Link></div>}
         {running && (
-          <div role="status" className="chat-work-status">
-            <WorkingIndicator />
-            <span className="flex-1">{running.status === "planning" ? `${name} is making a plan...` : `Team working · ${doneCount} of ${running.tasks.length} done`}</span>
-            {stop && running.status !== "planning" && (
-              <button onClick={stop.onClick} className="rounded-full bg-[#c62828] px-4 py-1.5 text-sm font-bold text-white">■ Stop</button>
-            )}
+          <div className="ct-team-status">
+            <div className="ct-team-live" role="status">
+              <WorkingIndicator />
+              <div><strong>{running.status === "planning" ? "Planning the work" : "Your team is working"}</strong>
+                <span>{running.status === "planning" ? `${name} is putting together the steps.` : running.tasks.length ? `${doneCount} of ${running.tasks.length} tasks complete` : "Getting started"}</span>
+              </div>
+            </div>
+            {running.status !== "planning" && running.tasks.length > 0 && <progress value={doneCount} max={running.tasks.length} aria-label="Team tasks complete" />}
+            {stop && running.status !== "planning" && <button type="button" className="ct-team-stop" onClick={stop.onClick}>Stop work</button>}
           </div>
         )}
         {error && <p role="alert" className="bg-[#fde8e6] px-4 py-2 text-sm text-[#7a1b12]">{error}</p>}
@@ -182,22 +248,27 @@ export function ChatHome() {
               path={`${convPath}/${activeId}`}
               postPath={`${convPath}/${activeId}/messages`}
               extraBody={() => ({ project })}
-              name={head?.name ?? "Nova"}
+              name={name}
+              avatar={head && <CompanionAvatar agent={head} identity={head.id} look={head.appearance} size={25} framed={false} />}
+              teamWorking={!!running}
               inputLabel={`Message ${head?.name ?? "Nova"}`}
               logLabel={`Chat with ${head?.name ?? "Nova"}`}
               placeholder={`Message ${name}… what would you like to work on?`}
               emptyText="What should the team work on today?"
               welcome={{
-                avatar: head ? <CompanionAvatar identity={head.id} look={head.appearance} size={64} /> : <ChatCircle size={38} />,
-                greeting: `A little help. A lot of possibility.`,
+                greeting: "Your AI workspace",
+                scene: <WorkspaceCast agents={cast} still={snapshot.preferences.reducedMotion || snapshot.preferences.calmMode} />,
                 title: "What would you like to create?",
                 description: `I’m ${name}, your AI team lead. Tell me what you have in mind, and we’ll take it from there.`,
               }}
               disabledHint={editable ? "Finish the setup above to start chatting." : "You have view-only access. Ask your workspace owner for permission to chat."}
               composerTools={
-                <label className="chat-project-picker"><FolderSimple size={17} /><span className="sr-only">Working on</span>
+                <label className="chat-project-picker cc-project" data-project-selected={!!chip}>
+                  <FolderSimple size={17} weight={chip ? "fill" : "regular"} aria-hidden="true" />
+                  <span className="cc-project-label" aria-hidden="true">{chip === "__new__" ? "New project" : projects.find((p) => p.id === chip)?.name ?? (chip ? "Selected project" : "Add project")}</span>
+                  <CaretDown size={12} weight="bold" aria-hidden="true" />
                   <select value={chip} onChange={(e) => setChip(e.target.value)} aria-label="Working on">
-                    <option value="">Add a project</option>
+                    <option value="">No project</option>
                     <option value="__new__">New project</option>
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>

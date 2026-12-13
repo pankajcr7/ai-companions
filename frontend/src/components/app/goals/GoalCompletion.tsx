@@ -5,6 +5,7 @@ import { Check } from "@phosphor-icons/react";
 import type { GoalStatus } from "@/lib/goals";
 import { useWorkspace } from "@/lib/workspace";
 import { useStudioPreferences } from "../StudioPreferences";
+import "../chat/chat-agent-results.css";
 
 export function GoalCompletion({ status }: { status: GoalStatus }) {
   const previous = useRef(status);
@@ -20,5 +21,5 @@ export function GoalCompletion({ status }: { status: GoalStatus }) {
     return () => { clearTimeout(start); clearTimeout(end); };
   }, [status, prefs.celebrations, snapshot.preferences.reducedMotion, snapshot.preferences.calmMode]);
   if (status !== "done") return null;
-  return <div className="studio-completion" aria-live="polite"><span className="studio-completion-check"><Check size={18} weight="bold" /></span><div><strong>Your work is ready.</strong><p>A good idea, one step further.</p></div>{celebrating && prefs.celebrations && <div className="studio-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ "--piece": i } as React.CSSProperties} />)}</div>}</div>;
+  return <div className="ar-complete-mini" aria-live="polite"><span className="ar-symbol"><Check size={16} weight="bold" aria-hidden="true" /></span><div><span className="ar-kicker">RUN COMPLETE</span><strong>Your work is ready.</strong></div>{celebrating && prefs.celebrations && <div className="studio-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ "--piece": i } as React.CSSProperties} />)}</div>}</div>;
 }

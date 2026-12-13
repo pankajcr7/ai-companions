@@ -42,6 +42,7 @@ test("the Team page: office desks, cards by department, organizing, and old link
   await connectFakeLLM(page, co.id);
   await page.getByRole("link", { name: "Team", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your team" })).toBeVisible();
+  await page.getByRole("button", { name: "Office", exact: true }).click();
   const office = page.getByRole("group", { name: /^Team office\./ });
   await expect(office).toBeVisible();
   const desk = office.getByRole("button", { name: /^Nova, Team lead, Free$/ });

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import type { HireSuggestion } from "@/lib/suggest";
 import { useWorkspace } from "@/lib/workspace";
+import { CompanionAvatar } from "../CompanionAvatar";
 import { ChatThread } from "../chat/ChatThread";
 
 /** Ask Nova about a goal's results, or continue the work as a follow-up goal. */
@@ -46,6 +47,7 @@ export function GoalChat({ goalId, goalPath, canSend, projectId, onOpenGoal, onH
         attachmentsPath={wsPath("/attachments")}
         path={`${goalPath}/chat`}
         name={name}
+        avatar={nova && <CompanionAvatar agent={nova} identity={nova.id} look={nova.appearance} size={25} framed={false} />}
         inputLabel={`Ask ${name} about this goal`}
         logLabel={`Chat with ${name} about this goal`}
         placeholder="Why this approach? Explain the code. What should we do next?"

@@ -59,7 +59,7 @@ function Station({ agent, x, y, snapshot, working, onOpen, onInspect }: { agent:
     <polygon className="office-station-focus" points={polygon([x - 92, y - 79], [x + 89, y - 79], [x + 89, y + 110], [x - 92, y + 110])} fill={accent} fillOpacity=".09" stroke={accent} strokeWidth="2" />
     <ellipse cx={project(x + 10, y + 32).x} cy={project(x + 10, y + 32).y + 6} rx={82} ry={30} fill="#283c31" opacity=".055" />
     <Chair x={x} y={y - 32} color={shadeColor(accent, "#ffffff", .15)} />
-    <g transform={`translate(${body.x} ${body.y}) scale(1.08)`} className="office-seated-companion"><CompanionFigure look={agent.appearance} identity={agent.id} working={busy} /></g>
+    <g transform={`translate(${body.x} ${body.y}) scale(1.08)`} className="office-seated-companion"><CompanionFigure look={agent.appearance} identity={agent.id} agent={agent} working={busy} /></g>
     {[[x - 65, y], [x + 61, y], [x - 65, y + 60], [x + 61, y + 60]].map(([lx, ly], i) => <Box key={i} x={lx} y={ly} w={6} d={6} h={51} top="#b2b6af" front="#a6aba1" side="#7b8279" />)}
     <Box x={x - 73} y={y - 8} z={50} w={154} d={80} h={7} top="var(--office-wood)" front="var(--office-wood-edge)" side="var(--office-wood-side)" />
     <polygon points={polygon([x - 45, y + 15, 58], [x + 47, y + 15, 58], [x + 47, y + 62, 58], [x - 45, y + 62, 58])} fill={shadeColor(accent, "#ffffff", .7)} opacity=".65" />
@@ -103,7 +103,7 @@ export function StudioOffice({ snapshot, working, onOpen }: { snapshot: Snapshot
 
   return <div className="studio-office">
     <div className="office-scene-topline"><span><i />{snapshot.workspace.name}<span className="office-floor-label"> / The studio</span></span><span className="office-scene-badge">{companions.length} desks · One team</span></div>
-    {companion && activity && <div className="office-agent-info"><CompanionAvatar identity={companion.id} look={companion.appearance} size={34} /><div><strong>{companion.name}<span>{roleLabel(companion)}</span></strong><p>{activity.kind === "working" ? activity.task : activity.kind === "free" ? "At their desk, ready for your next idea." : statusText(activity)}</p></div><button onClick={() => onOpen(companion.id)}>Say hello</button></div>}
+    {companion && activity && <div className="office-agent-info"><CompanionAvatar identity={companion.id} look={companion.appearance} agent={companion} size={34} /><div><strong>{companion.name}<span>{roleLabel(companion)}</span></strong><p>{activity.kind === "working" ? activity.task : activity.kind === "free" ? "At their desk, ready for your next idea." : statusText(activity)}</p></div><button onClick={() => onOpen(companion.id)}>Say hello</button></div>}
     <div className="office-scene-scroll" ref={scroll}>
       <svg viewBox={`0 0 ${sceneWidth} ${sceneHeight}`} className="office-diorama" style={{ width: `max(${zoom * 100}%, ${zoom * 720}px)` }} role="group" aria-label="Team office. Each companion has a desk. Select a companion to open their chat.">
         <defs>

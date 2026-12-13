@@ -1,0 +1,122 @@
+/* The colored rail is always present; a separate SVG comet follows its exact shape. */
+@property --cc-travel { syntax:"<number>"; inherits:true; initial-value:0; }
+.workspace-shell .chat-composer.cc-composer {
+  --cc-bg:var(--workspace-soft,var(--bg));
+  --cc-radius:23px;
+  --cc-moss:light-dark(#758956,#a0bf72);
+  --cc-sea:light-dark(#31877c,#6dcdb9);
+  --cc-blue:light-dark(#576dc0,#829cf6);
+  --cc-orchid:light-dark(#8f57ad,#c68fe7);
+  --cc-rose:light-dark(#b36183,#e595b0);
+  --cc-trail:light-dark(#3f88fa,#76b9ff);
+  --cc-beam:light-dark(#a24bee,#d283ff);
+  --cc-tip:light-dark(#f4e9ff,#f6eaff);
+  --cc-line:color-mix(in srgb,var(--ink) 20%,var(--line));
+  position:relative;
+  isolation:isolate;
+  padding:9px;
+  border:1px solid var(--cc-line);
+  border-radius:var(--cc-radius);
+  background:var(--paper);
+  box-shadow:0 9px 24px color-mix(in srgb,var(--ink) 7%,transparent);
+}
+.workspace-shell .cc-composer::before {
+  content:""; z-index:2; pointer-events:none; position:absolute; inset:-2px;
+  border-radius:calc(var(--cc-radius) + 1px); padding:2.5px;
+  background:linear-gradient(112deg,var(--cc-sea),var(--cc-blue) 37%,var(--cc-orchid) 66%,var(--cc-rose));
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+}
+.workspace-shell .cc-comet-rail {
+  display:block; position:absolute; z-index:3; inset:-4px;
+  width:calc(100% + 8px); height:calc(100% + 8px);
+  overflow:visible; pointer-events:none;
+}
+.workspace-shell .cc-comet { opacity:0; }
+.workspace-shell .cc-comet-path {
+  x:3.25px; y:3.25px; width:calc(100% - 6.5px); height:calc(100% - 6.5px);
+  rx:calc(var(--cc-radius) - .25px); fill:none; stroke:var(--cc-trail); stroke-linecap:round;
+  stroke-width:3.5px;
+  stroke-dasharray:var(--cc-length) calc(1000 - var(--cc-length));
+  stroke-dashoffset:calc(var(--cc-length) - var(--cc-travel));
+}
+/* These nested dashes share one leading point; the longer runs fade into the blue tail. */
+.workspace-shell .cc-comet-path:nth-child(1) { --cc-length:120; opacity:.14; }
+.workspace-shell .cc-comet-path:nth-child(2) { --cc-length:102; opacity:.18; }
+.workspace-shell .cc-comet-path:nth-child(3) { --cc-length:84; opacity:.23; }
+.workspace-shell .cc-comet-path:nth-child(4) { --cc-length:66; opacity:.31; }
+.workspace-shell .cc-comet-path:nth-child(5) { --cc-length:48; opacity:.54; stroke-width:4px; }
+.workspace-shell .cc-comet-path:nth-child(6) {
+  --cc-length:28; stroke:var(--cc-beam); stroke-width:4.75px;
+  filter:drop-shadow(0 0 2.4px var(--cc-beam));
+}
+.workspace-shell .cc-comet-path:nth-child(7) { --cc-length:11; stroke:var(--cc-tip); stroke-width:2.3px; }
+.workspace-shell .chat-composer.cc-composer:focus-within {
+  outline:1px solid color-mix(in srgb,var(--ink) 55%,var(--line));
+  outline-offset:4px;
+}
+.workspace-shell .chat-composer.cc-composer[data-working="true"] {
+  box-shadow:0 9px 24px color-mix(in srgb,var(--cc-orchid) 15%,transparent);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .workspace-shell:not([data-still="true"]) .cc-comet { opacity:1; animation:cc-trace 3.6s linear infinite; }
+  @keyframes cc-trace { from { --cc-travel:0; } to { --cc-travel:1000; } }
+}
+@media(forced-colors:active) {
+  .workspace-shell .cc-composer::before,.workspace-shell .cc-comet-rail { display:none; }
+  .workspace-shell .chat-composer.cc-composer:focus-within { outline:2px solid Highlight; outline-offset:2px; }
+}
+.workspace-shell .chat-composer.cc-composer[data-disabled="true"] { background:var(--cc-bg); border-color:var(--line); box-shadow:none; }
+.workspace-shell .cc-composer .chat-input {
+  width:100%; min-height:52px; max-height:min(23dvh,179px);
+  padding:6px clamp(6px,1vw,13px) 8px;
+  border-radius:13px;
+  font-size:16px; line-height:1.52;
+}
+.workspace-shell .cc-composer .chat-input:focus-visible { outline:none; }
+.workspace-shell .cc-composer .chat-input::placeholder { color:var(--muted); opacity:.95; }
+.workspace-shell .cc-composer .chat-composer-toolbar {
+  display:flex; align-items:center; justify-content:space-between; min-width:0;
+  margin:3px 0 0; padding:5px;
+  border:1px solid var(--line);
+  border-radius:15px;
+  background:var(--cc-bg);
+  gap:6px;
+}
+.workspace-shell .cc-composer .chat-composer-tools { gap:5px; flex:1; }
+.workspace-shell .cc-composer .chat-composer-tools fieldset { border:0; min-width:0; margin:0; padding:0; }
+.workspace-shell .cc-composer :is(.chat-attach-button,.cc-project) {
+  display:flex; align-items:center; gap:7px;
+  min-width:0; min-height:42px; padding:5px 10px;
+  border:1px solid var(--line); border-radius:10px;
+  background:var(--paper); color:var(--ink);
+  font-size:12px; font-weight:670; white-space:nowrap;
+}
+.workspace-shell .cc-composer .chat-attach-button>span { display:inline; }
+.workspace-shell .cc-composer .chat-attach-button:hover:not(:disabled),.workspace-shell .cc-project:hover { border-color:color-mix(in srgb,var(--ink) 42%,var(--line)); }
+.workspace-shell .cc-composer .chat-attach-button:disabled,.workspace-shell .cc-composer fieldset:disabled { opacity:.63; }
+.workspace-shell .cc-composer .cc-project { position:relative; cursor:pointer; }
+.workspace-shell .cc-composer .cc-project[data-project-selected="true"] {
+  background:color-mix(in srgb,var(--cc-moss) 12%,var(--paper));
+  border-color:color-mix(in srgb,var(--cc-moss) 49%,var(--line));
+}
+.workspace-shell .cc-project svg,.workspace-shell .cc-composer .chat-attach-button svg { flex:none; }
+.cc-project .cc-project-label { display:block; max-width:clamp(75px,18vw,220px); overflow:hidden; text-overflow:ellipsis; }
+.workspace-shell .cc-composer .cc-project select {
+  position:absolute; inset:0; width:100%; height:100%; max-width:none; opacity:0;
+  cursor:inherit; font-size:16px;
+}
+.workspace-shell .cc-composer .cc-project:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+.workspace-shell .cc-composer .chat-send {
+  padding-inline:clamp(9px,1.3vw,16px); min-height:42px; border-radius:10px;
+}
+.workspace-shell .cc-composer .chat-send:disabled { background:var(--paper); color:var(--muted); border:1px solid var(--line); }
+.workspace-shell .cc-composer [aria-label="Attachments"] { padding:4px 5px 7px; }
+@media(max-width:420px) {
+  .workspace-shell .chat-composer.cc-composer { --cc-radius:19px; padding:6px; }
+  .workspace-shell .cc-composer .chat-composer-toolbar { padding:4px; gap:4px; border-radius:13px; }
+  .workspace-shell .cc-composer :is(.chat-attach-button,.cc-project) { min-height:42px; padding-inline:7px; gap:4px; font-size:11px; }
+  .workspace-shell .cc-composer :is(.chat-attach-button,.cc-project)>svg:first-child { width:16px; }
+  .workspace-shell .cc-composer .chat-send { min-width:50px; gap:3px; font-size:11px; }
+  .workspace-shell .cc-composer .chat-send>svg { width:14px; }
+}

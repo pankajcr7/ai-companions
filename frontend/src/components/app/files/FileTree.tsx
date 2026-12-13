@@ -37,6 +37,7 @@ export function FileTree({ entries, selected, filter, editable, onOpen, onAction
   };
 
   if (!entries.length) return <p className="p-3 text-sm text-muted">This project is empty.{editable ? " Upload files or create one." : ""}</p>;
+  if (!visible.length) return <p role="status" className="p-3 text-sm text-muted">No files match your search.</p>;
   return (
     <ul role="tree" aria-label="Project files" className="text-sm">
       {visible.map((e) => {

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DownloadSimple, FilePlus, FolderOpen, FolderPlus, UploadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowUpRight, Code, DotsThree, DownloadSimple, Eye, FilePlus, FolderOpen, FolderPlus, FolderSimple, MagnifyingGlass, UploadSimple, X } from "@phosphor-icons/react";
 import { api, ApiError } from "@/lib/api";
 import { desktopBridge, noSubscribe } from "@/lib/desktop";
 import { isAppProject } from "@/lib/app-preview";
@@ -18,6 +18,8 @@ import { PreviewDialog } from "@/components/app/files/PreviewDialog";
 import { PhoneScreensDialog } from "@/components/app/files/PhoneScreens";
 import { phoneScreens } from "@/lib/screens";
 import { UploadDialog } from "@/components/app/files/UploadDialog";
+import { friendlyDate } from "@/lib/studio";
+import "../projects-workspace.css";
 
 const CodeEditor = dynamic(() => import("@/components/app/files/CodeEditor").then((m) => m.CodeEditor), { ssr: false, loading: () => <div className="h-full animate-pulse bg-bg" /> });
 
@@ -47,6 +49,7 @@ export default function ProjectWorkspace() {
   const [showingScreens, setShowingScreens] = useState(false);
   const screens = phoneScreens(entries.filter((e) => e.kind === "file").map((e) => e.path));
   const opened = useRef(false);
+  const briefDialog = useRef<HTMLDialogElement>(null);
   const theme = snapshot.preferences.theme;
   const dark = theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
@@ -177,23 +180,41 @@ export default function ProjectWorkspace() {
   }
 
   const projectsHref = `/w/${snapshot.workspace.slug}/projects`;
-  const iconBtn = "rounded-[8px] p-1.5 hover:bg-bg";
+  const iconBtn = "pj-file-tool";
+  const filePaths = entries.filter((e) => e.kind === "file").map((e) => e.path);
+  const canPreview = filePaths.some((path) => /\.html?$/i.test(path)) || isAppProject(filePaths);
+  const firstFile = filePaths.find((path) => !path.startsWith(".")) ?? filePaths[0];
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 py-3">
-        <Link href={projectsHref} className="text-sm text-muted hover:underline">Projects</Link>
-        <span className="text-muted">/</span>
-        <h1 className="mr-auto truncate font-semibold">{project?.name ?? "Project"}</h1>
-        {project && !onDevice && <span className="text-xs text-muted">{project.fileCount} files · {formatBytes(project.totalBytes)}</span>}
-        {screens.length > 0 && (
-          <button onClick={() => setShowingScreens(true)} className="btn-dark rounded-[10px] px-3 py-2 text-sm font-semibold">Phone screens</button>
-        )}
-        {(entries.some((e) => e.kind === "file" && /\.html?$/i.test(e.path)) || isAppProject(entries.filter((e) => e.kind === "file").map((e) => e.path))) && (
-          <button onClick={() => setPreviewing(true)} className="btn-dark rounded-[10px] px-3 py-2 text-sm font-semibold">Preview</button>
-        )}
-        {!onDevice && <a href={`${base}/download.zip`} className="btn-light flex items-center gap-1.5 rounded-[10px] px-3 py-2 text-sm font-semibold"><DownloadSimple size={14} /> Download ZIP</a>}
-        {canAdmin(snapshot.role) && <button onClick={deleteProject} className="rounded-[10px] px-3 py-2 text-sm font-semibold text-[#b42318] hover:bg-bg">Delete project</button>}
-      </div>
+    <div className="pj-room">
+      <header className="pj-room-header">
+        <div className="pj-room-title">
+          <Link href={projectsHref} className="pj-back"><ArrowLeft size={14} aria-hidden="true" />Projects</Link>
+          <h1>{project?.name ?? "Project"}</h1>
+          {project && <p>{onDevice ? "Local folder" : `${project.fileCount} ${project.fileCount === 1 ? "file" : "files"} · ${formatBytes(project.totalBytes)}`} <span aria-hidden="true">/</span> {friendlyDate(project.updatedAt)}</p>}
+        </div>
+        {project && <div className="pj-room-actions">
+          {canPreview && <button onClick={() => setPreviewing(true)} className="studio-primary"><Eye size={17} aria-hidden="true" />Preview</button>}
+          {screens.length > 0 && <button onClick={() => setShowingScreens(true)} className="studio-secondary">Phone screens</button>}
+          <button onClick={() => briefDialog.current?.showModal()} className="studio-secondary">Project summary</button>
+          {!onDevice && <a href={`${base}/download.zip`} className="studio-secondary"><DownloadSimple size={16} aria-hidden="true" />Download ZIP</a>}
+          {canAdmin(snapshot.role) && <details className="pj-more">
+            <summary aria-label="Project actions" title="Project actions"><DotsThree size={22} weight="bold" aria-hidden="true" /></summary>
+            <div><button onClick={deleteProject}>Delete project</button></div>
+          </details>}
+        </div>}
+      </header>
+      <dialog ref={briefDialog} className="pj-summary-dialog" aria-labelledby="pj-summary-title">
+        <header><h2 id="pj-summary-title">Project summary</h2><button type="button" aria-label="Close project summary" onClick={() => briefDialog.current?.close()} className="pj-file-tool"><X size={19} aria-hidden="true" /></button></header>
+        <SummaryBox
+          base={base}
+          summary={summary}
+          editable={editable}
+          hasBrief={entries.some((e) => e.path.toLowerCase() === ".company/brief.md")}
+          hasBrand={entries.some((e) => e.path.toLowerCase() === ".company/brand.md")}
+          onChanged={loadTree}
+          onOpenFile={(p) => { briefDialog.current?.close(); void openFile(p); }}
+        />
+      </dialog>
       {onDevice && (
         <section aria-label="Folder on your computer" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-paper px-4 py-2 text-sm">
           <FolderOpen size={16} aria-hidden="true" className="shrink-0 text-muted" />
@@ -206,19 +227,20 @@ export default function ProjectWorkspace() {
       {previewing && <PreviewDialog projectApi={base} title={project?.name ?? "Project"} onClose={() => setPreviewing(false)} />}
       {showingScreens && <PhoneScreensDialog base={base} screens={screens} onClose={() => setShowingScreens(false)} />}
       {notice && <p role="status" className="bg-bg px-4 py-2 text-sm">{notice}</p>}
-      <div className="flex gap-1 border-b border-line p-1 lg:hidden" role="group" aria-label="View">
+      <div className="pj-room-switch" role="group" aria-label="View">
         {(["tree", "editor"] as const).map((p) => (
-          <button key={p} aria-pressed={pane === p} onClick={() => setPane(p)} className={`flex-1 rounded-[8px] py-1.5 text-sm ${pane === p ? "bg-ink text-paper" : ""}`}>
+          <button key={p} aria-pressed={pane === p} onClick={() => setPane(p)} className="pj-pane-switch">
             {p === "tree" ? "Files" : "Editor"}
           </button>
         ))}
       </div>
-      <div className="flex min-h-0 flex-1">
-        <section aria-label="Files" className={`${pane === "tree" ? "flex" : "hidden"} w-full flex-col border-r border-line bg-paper lg:flex lg:w-72`}>
-          <div className="flex items-center gap-1 border-b border-line p-2">
-            <label className="min-w-0 flex-1">
+      <div className="pj-room-panels">
+        <section aria-label="Files" className="pj-files-panel" data-pane-open={pane === "tree"}>
+          <div className="pj-pane-title"><FolderSimple size={17} aria-hidden="true" /><h2>Files</h2><span>{filePaths.length}</span></div>
+          <div className="pj-file-tools">
+            <label className="pj-file-filter"><MagnifyingGlass size={16} aria-hidden="true" />
               <span className="sr-only">Filter files</span>
-              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter files" className="w-full rounded-[8px] border border-line bg-bg px-2.5 py-1.5 text-sm" />
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter files" />
             </label>
             {editable && (
               <>
@@ -228,25 +250,27 @@ export default function ProjectWorkspace() {
               </>
             )}
           </div>
-          <SummaryBox
-            base={base}
-            summary={summary}
-            editable={editable}
-            hasBrief={entries.some((e) => e.path.toLowerCase() === ".company/brief.md")}
-            hasBrand={entries.some((e) => e.path.toLowerCase() === ".company/brand.md")}
-            onChanged={loadTree}
-            onOpenFile={(p) => openFile(p)}
-          />
-          <div className="min-h-0 flex-1 overflow-auto p-1">
+          <div className="pj-tree-body">
             <FileTree entries={entries} selected={open?.path ?? null} filter={filter} editable={editable} onOpen={(p) => openFile(p)} onAction={act} />
           </div>
         </section>
-        <section aria-label="Editor" className={`${pane === "editor" ? "flex" : "hidden"} min-w-0 flex-1 flex-col lg:flex`}>
-          {!open && <p className="m-auto p-6 text-sm text-muted">Choose a file to open it.</p>}
+        <section aria-label="Editor" className="pj-editor-panel" data-pane-open={pane === "editor"}>
+          {!open && <>
+            <div className="pj-pane-title"><Code size={17} aria-hidden="true" /><h2>Editor</h2></div>
+            <div className="pj-editor-empty">
+              <span aria-hidden="true"><Code size={31} /></span>
+              <h3>Choose a file to open it.</h3>
+              <p>{firstFile ? "Use the file browser to view, edit, or check the history of your project files." : "Add a file to this project to start working here."}</p>
+              <button className="studio-primary pj-show-files" onClick={() => setPane("tree")}><FolderSimple size={15} aria-hidden="true" />Show files</button>
+              {firstFile && <button className="studio-secondary pj-open-first" onClick={() => openFile(firstFile)}>Open {firstFile.split("/").pop()}<ArrowUpRight size={15} aria-hidden="true" /></button>}
+            </div>
+          </>}
           {open && (
             <>
-              <div className="flex items-center gap-2 border-b border-line bg-paper px-3 py-2">
-                <p className="min-w-0 flex-1 truncate font-mono text-sm">{open.path}{dirty ? " (unsaved)" : ""}</p>
+              <div className="pj-editor-toolbar">
+                <Code size={17} aria-hidden="true" className="shrink-0" />
+                <p className="min-w-0 flex-1 truncate font-mono text-sm" title={open.path}>{open.path}</p>
+                {dirty && <span className="pj-unsaved">Unsaved</span>}
                 {open.kind === "text" && <button onClick={() => setHistory(open.path)} className="rounded-[8px] px-2.5 py-1.5 text-sm hover:bg-bg">History</button>}
                 {open.kind === "text" && editable && (
                   <button disabled={!dirty || busy} onClick={save} className="btn-dark rounded-[10px] px-3 py-1.5 text-sm font-semibold disabled:opacity-60">{busy ? "Saving..." : "Save"}</button>
@@ -295,7 +319,7 @@ export default function ProjectWorkspace() {
           )}
         </section>
         {history && (
-          <div className="fixed inset-y-0 right-0 z-30 w-[min(360px,100vw)] lg:static lg:z-auto">
+          <div className="pj-history-panel">
             <HistoryPanel
               key={history}
               path={history}

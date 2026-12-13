@@ -51,10 +51,11 @@ export default function MobileAppPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
-      <header>
-        <h1 className="text-2xl font-semibold">Mobile App</h1>
-        <p className="mt-1 text-muted">Make your app look designed.</p>
+    <div className="studio-page !max-w-5xl space-y-6">
+      <header className="studio-page-header">
+        <div><p className="studio-eyebrow"><DeviceMobile size={16} />DESIGN WORKSPACE</p>
+          <h1>Mobile App</h1><p>Describe an app and turn the brief into screens you can review.</p>
+        </div>
       </header>
       {editable && (
         <section aria-label="Design a new app" className="rounded-[16px] border border-line bg-paper p-4">

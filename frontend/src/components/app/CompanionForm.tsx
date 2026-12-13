@@ -95,14 +95,14 @@ export function CompanionForm({ agent, preset, onClose, onSaved }: { agent: Agen
     }
   }
 
-  const choice = <K extends "style" | "head" | "eyes" | "accessory">(k: K, label: string, options: Appearance[K][]) => (
+  const choice = <K extends "style" | "head" | "eyes" | "accessory">(k: K, label: string, options: Appearance[K][], names?: Partial<Record<Appearance[K], string>>) => (
     <fieldset>
       <legend className="text-xs font-medium uppercase tracking-wide text-muted">{label}</legend>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {options.map((o) => (
           <label key={o} className="cursor-pointer rounded-[8px] border border-line px-2.5 py-1 text-sm capitalize has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-paper">
             <input type="radio" name={k} value={o} checked={form.appearance[k] === o} onChange={() => look(k, o)} className="sr-only" />
-            {o}
+            {names?.[o] ?? o}
           </label>
         ))}
       </div>
@@ -113,9 +113,10 @@ export function CompanionForm({ agent, preset, onClose, onSaved }: { agent: Agen
     <dialog ref={dialog} onClose={onClose} aria-labelledby="companion-form-title" className="m-auto w-[min(860px,calc(100vw-32px))] rounded-[16px] border border-line bg-paper p-0 text-ink backdrop:bg-black/40">
       <form onSubmit={submit} className="grid gap-6 p-6 md:grid-cols-[240px_1fr]">
         <div className="grid place-items-center rounded-[14px] bg-bg p-6">
-          <CompanionAvatar identity={agent?.id ?? form.name} look={form.appearance} size={160} label={`Preview of ${form.name || "new companion"}`} />
+          <CompanionAvatar identity={agent?.id ?? form.name} look={form.appearance} agent={{ name: form.name, kind: form.kind }} size={160} label={`Preview of ${form.name || "new companion"}`} />
           <p className="mt-3 text-center font-semibold">{form.name || "New companion"}</p>
           <p className="text-center text-sm text-muted">{form.role || "Role"}</p>
+          {!agent && form.kind === "ai" && <p className="mt-2 text-center text-xs text-muted">New companions get their workspace portrait when saved.</p>}
         </div>
         <div className="space-y-4">
           <h2 id="companion-form-title" className="text-xl font-semibold">{agent ? `Edit ${agent.name}` : "New companion"}</h2>
@@ -180,12 +181,22 @@ export function CompanionForm({ agent, preset, onClose, onSaved }: { agent: Agen
             Working style
             <textarea maxLength={500} rows={2} value={form.workingStyle} onChange={(e) => set("workingStyle", e.target.value)} className={`${field} resize-none`} />
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {choice("style", "Style", ["robot", "orb"])}
-            {choice("head", "Head", ["square", "round", "tall"])}
-            {choice("eyes", "Eyes", ["dots", "visor", "wide"])}
-            {choice("accessory", "Accessory", ["none", "antenna", "headset", "cap"])}
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">Avatar appearance</legend>
+            <p className="text-xs text-muted">{form.kind === "human" ? "Human teammates use initials. Color and frame settings personalize their badge." : "Color and frame settings personalize the badge without recoloring the plush artwork."}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {choice("style", "Frame style", ["robot", "orb"], {robot: "Simple", orb: "Double rim"})}
+              {choice("head", "Frame shape", ["square", "round", "tall"])}
+            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">Saved face and accessory settings</summary>
+              <p className="mt-1 text-xs text-muted">These settings are saved but do not change the workspace portrait.</p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {choice("eyes", "Eyes", ["dots", "visor", "wide"])}
+                {choice("accessory", "Accessory", ["none", "antenna", "headset", "cap"])}
+              </div>
+            </details>
+          </fieldset>
           {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => dialog.current?.close()} className="btn-light rounded-[10px] px-4 py-2.5 text-sm font-semibold">Cancel</button>

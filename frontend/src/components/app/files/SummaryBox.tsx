@@ -40,11 +40,8 @@ export function SummaryBox({ base, summary, editable, hasBrief, hasBrand, onChan
   }
 
   return (
-    <details className="border-b border-line p-2 text-sm" open={!summary}>
-      <summary className="cursor-pointer font-medium">
-        Project summary
-        {summary?.stale && <span className="ml-2 rounded-full bg-[#fff4d6] px-2 py-0.5 text-xs text-[#5c4300]">Out of date</span>}
-      </summary>
+    <div className="pj-summary-content text-sm">
+      {summary?.stale && <p className="mb-2 w-fit rounded-full bg-[#fff4d6] px-2 py-0.5 text-xs text-[#5c4300]">Out of date</p>}
       {summary ? (
         <>
           <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs">{summary.text}</p>
@@ -66,6 +63,6 @@ export function SummaryBox({ base, summary, editable, hasBrief, hasBrand, onChan
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-[#b42318]">{error}</p>}
-    </details>
+    </div>
   );
 }

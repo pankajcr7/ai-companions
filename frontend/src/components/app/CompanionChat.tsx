@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { HireSuggestion } from "@/lib/suggest";
 import { canEdit, CHATGPT_USAGE_URL, type Agent } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
+import { CompanionAvatar } from "./CompanionAvatar";
 import { ChatThread } from "./chat/ChatThread";
 
 export function CompanionChat({ agent, onEdit, onThinking, command, onCommandSent, onOpenGoal, onHire, fill }: { fill?: boolean; agent: Agent; onEdit: () => void; onThinking: (busy: boolean) => void; command?: string; onCommandSent?: () => void; onOpenGoal?: (id: string) => void; onHire?: (hire: HireSuggestion) => void }) {
@@ -26,6 +27,7 @@ export function CompanionChat({ agent, onEdit, onThinking, command, onCommandSen
       attachmentsPath={wsPath("/attachments")}
       path={wsPath(`/agents/${agent.id}/chat`)}
       name={agent.name}
+        avatar={agent && <CompanionAvatar agent={agent} identity={agent.id} look={agent.appearance} size={25} framed={false} />}
       inputLabel={`Message ${agent.name}`}
       logLabel={`Chat with ${agent.name}`}
       placeholder={`Message ${agent.name}...`}

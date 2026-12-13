@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { ArrowUpRight, CaretDown, Check, ClipboardText, Clock, FolderSimple, ListChecks, Pause, WarningCircle } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
-import { isActive, pendingChanges, planSentence, type DraftTask, type GoalDTO, type TaskDTO } from "@/lib/goals";
+import { isActive, pendingChanges, planSentence, type DraftTask, type GoalDTO } from "@/lib/goals";
 import { goalAsMarkdown } from "@/lib/rich";
 import { canEdit } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -16,20 +17,21 @@ import { PlanEditor } from "./PlanEditor";
 import { ReviewLine } from "./ReviewLine";
 import { TaskCard } from "./TaskCard";
 import { GoalCompletion } from "./GoalCompletion";
+import "../chat/chat-agent-results.css";
 
-const STATE: Record<TaskDTO["status"], [string, string]> = {
-  pending: ["Waiting", "bg-bg text-muted"],
-  running: ["Working", "bg-[#fff4d6] text-[#7a5200]"],
-  done: ["Done ✓", "bg-[#e3f4e1] text-[#22642a]"],
-  failed: ["Problem", "bg-[#fde8e6] text-[#7a1b12]"],
-  skipped: ["Not started", "bg-bg text-muted"],
-  interrupted: ["Interrupted", "bg-[#fde8e6] text-[#7a1b12]"],
-};
-const minutes = (iso: string | null) => (iso ? Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)) : null);
+const runStatus = {
+  planning: "Planning", awaiting_approval: "Needs approval", running: "In progress", reviewing: "Final review",
+  done: "Done", failed: "Needs attention", cancelled: "Stopped",
+} as const;
+const taskState = {
+  pending: ["Queued", Clock], running: ["Working", Clock], done: ["Complete", Check],
+  failed: ["Needs attention", WarningCircle], skipped: ["Not started", Pause], interrupted: ["Interrupted", Pause],
+} as const;
 
-/** A goal inside the chat: a plain plan to start, then live progress, results, and files. */
+/** The live run and its real deliverables stay within the conversation that started it. */
 export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goal: GoalDTO) => void }) {
   const { snapshot, wsPath } = useWorkspace();
+  const id = useId();
   const [goal, setGoal] = useState<GoalDTO | null>(null);
   const [changing, setChanging] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
   }, [active, load]);
 
   async function act(fn: () => Promise<unknown>) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -75,93 +78,107 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
       setChanging(false);
     });
 
-  if (!goal) return <div className="mt-2 h-16 animate-pulse rounded-[12px] bg-bg" aria-busy="true" />;
+  if (!goal) return <div className="ar-run ar-run-body">
+    {error ? <div className="ar-run-alert" role="alert"><p className="ar-error">{error}</p><button type="button" className="ar-btn" onClick={() => {
+      setError(""); void load().catch(e => setError((e as Error).message));
+    }}>Try again</button></div> : <p aria-busy="true" className="ar-task-note">Loading the team run…</p>}
+  </div>;
   const done = goal.tasks.filter((t) => t.status === "done").length;
-  const agent = (id: string) => snapshot.agents.find((a) => a.id === id);
   const waiting = pendingChanges(goal);
+  const StatusIcon = goal.status === "done" ? Check : goal.status === "failed" ? WarningCircle : goal.status === "cancelled" ? Pause : ClipboardText;
+  const timeline = ["running", "reviewing", "done", "failed", "cancelled"].includes(goal.status) && goal.tasks.length > 0 ? (
+    <section key="steps" className="ar-run-timeline" aria-label="Team timeline">
+      <div className="ar-run-progress">
+        <div className="ar-section-heading"><h3>Team timeline</h3><p>{done} of {goal.tasks.length} complete</p></div>
+        <div className="ar-progress-track" role="progressbar" aria-label="Completed tasks" aria-valuemin={0} aria-valuemax={goal.tasks.length} aria-valuenow={done} aria-valuetext={`${done} of ${goal.tasks.length} tasks completed`}><span style={{ transform: `scaleX(${done / goal.tasks.length})` }} /></div>
+      </div>
+      <ol className="ar-milestones">
+        {goal.tasks.map((task) => {
+          const agent = snapshot.agents.find((a) => a.id === task.agentId);
+          const [label, TaskIcon] = taskState[task.status];
+          const expanded = open === task.id;
+          const detail = `${id}-task-${task.id}`;
+          return <li key={task.id} className="ar-milestone" data-status={task.status}>
+            <div className="ar-milestone-body">
+              <button type="button" onClick={() => setOpen(expanded ? null : task.id)} aria-expanded={expanded}
+                aria-controls={expanded ? detail : undefined} className="ar-milestone-trigger">
+                {agent && <CompanionAvatar identity={agent.id} look={agent.appearance} agent={agent} size={30} />}
+                <span className="ar-milestone-copy">
+                  <strong>{task.title}</strong><small>{task.agentName}{task.deliverable ? ` · ${task.deliverable}` : ""}</small>
+                </span>
+                <span className="ar-task-state"><TaskIcon size={13} aria-hidden="true" />{label}</span>
+                <CaretDown size={14} aria-hidden="true" />
+              </button>
+              {task.review && !expanded && <div className="ar-milestone-review"><ReviewLine review={task.review} /></div>}
+              {expanded && <div id={detail} className="ar-milestone-detail"><TaskCard task={task} edits={goal.edits.filter((e) => e.taskId === task.id)} goalPath={path} editable={editable} onChanged={load} /></div>}
+            </div>
+          </li>;
+        })}
+      </ol>
+    </section>
+  ) : null;
+  const outputs = (goal.summary || (goal.projectId && goal.edits.some(edit => edit.status === "applied"))) ? (
+    <section key="outputs" className="ar-result-stack" aria-label="Results">
+      <FilesCreated goal={goal} />
+      {goal.summary && <div className="ar-run-summary">
+        <div className="ar-section-heading"><h3>Nova&apos;s summary</h3><CopyButton text={goalAsMarkdown(goal)} label="Copy all results" /></div>
+        <RichText text={goal.summary} />
+      </div>}
+    </section>
+  ) : null;
 
   return (
-    <div role="group" aria-label={`Goal: ${goal.text}`} data-status={goal.status} data-working={isActive(goal.status)} className="chat-goal-card mt-2 rounded-[14px] border border-line bg-paper p-3 text-sm">
-      <GoalCompletion status={goal.status} />
-      {goal.status === "planning" && <p className="chat-live-activity"><WorkingIndicator />Nova is making a plan...</p>}
-      {goal.newProject && goal.projectName && <p className="text-xs text-muted">New project: {goal.projectName}</p>}
-
-      {goal.status === "awaiting_approval" && !changing && (
-        <>
-          <p className="font-semibold">Here&apos;s the plan</p>
-          <ul className="chat-plan-steps mt-2 space-y-1.5">
-            {goal.tasks.map((t) => (
-              <li key={t.id} className="flex items-center gap-2">
-                {agent(t.agentId) && <CompanionAvatar identity={t.agentId} look={agent(t.agentId)!.appearance} size={24} />}
-                <span>{planSentence(t.agentName, t.title)}</span>
-              </li>
-            ))}
-          </ul>
-          {goal.brief && <DesignDirection text={goal.brief} />}
-          {editable && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button disabled={busy} onClick={() => start()} className="btn-dark rounded-[10px] px-4 py-2 text-sm font-semibold">Start</button>
-              <button disabled={busy} onClick={() => setChanging(true)} className="btn-light rounded-[10px] px-4 py-2 text-sm font-semibold">Change</button>
-              <button disabled={busy} onClick={() => act(() => api(`${path}/cancel`, { method: "POST" }))} className="rounded-[10px] px-4 py-2 text-sm font-semibold hover:bg-bg">Cancel</button>
-            </div>
-          )}
-        </>
-      )}
-      {goal.status === "awaiting_approval" && changing && <PlanEditor goal={goal} editable={editable} busy={busy} onStart={start} onCancel={() => setChanging(false)} />}
-
-      {["running", "reviewing", "done", "failed", "cancelled"].includes(goal.status) && goal.tasks.length > 0 && (
-        <>
-          <p className="chat-goal-heading font-semibold">
-            {isActive(goal.status) && <WorkingIndicator />}
-            {goal.status === "cancelled" ? `Stopped. ${done} finished, ${goal.tasks.length - done} not started.` : goal.status === "failed" ? `Work stopped · ${done} of ${goal.tasks.length} done` : goal.status === "done" ? "Done" : goal.status === "reviewing" ? "Nova is reviewing the results" : `Team working · ${done} of ${goal.tasks.length} done`}
-          </p>
-          <div className="chat-goal-progress" role="progressbar" aria-label="Completed tasks" aria-valuemin={0} aria-valuemax={goal.tasks.length} aria-valuenow={done} aria-valuetext={`${done} of ${goal.tasks.length} tasks completed`}><span style={{ transform: `scaleX(${done / goal.tasks.length})` }} /></div>
-          <ul className="mt-2 space-y-1.5">
-            {goal.tasks.map((t) => (
-              <li key={t.id} className="chat-task-row" data-status={t.status} data-working={isActive(goal.status) && t.status === "running"}>
-                <button onClick={() => setOpen((o) => (o === t.id ? null : t.id))} aria-expanded={open === t.id} className="chat-task-toggle flex w-full items-center gap-2 rounded-[8px] px-1 py-1 text-left hover:bg-bg">
-                  {agent(t.agentId) && <CompanionAvatar identity={t.agentId} look={agent(t.agentId)!.appearance} size={24} />}
-                  <span className="min-w-0 flex-1 truncate">{planSentence(t.agentName, t.title)}</span>
-                  <span className={`chat-task-state rounded-full px-2 py-0.5 text-xs font-semibold ${STATE[t.status][1]}`}>
-                    {isActive(goal.status) && t.status === "running" && <WorkingIndicator />}
-                    {STATE[t.status][0]}
-                    {t.status === "running" && minutes(t.startedAt) ? ` (${minutes(t.startedAt)} min)` : ""}
-                  </span>
-                </button>
-                <div className="pl-9"><ReviewLine review={t.review} /></div>
-                {open === t.id && <TaskCard task={t} edits={goal.edits.filter((e) => e.taskId === t.id)} goalPath={path} editable={editable} onChanged={load} />}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {goal.status === "cancelled" && editable && goal.tasks.some((t) => t.status === "done" || t.startedAt) && (
-        <button disabled={busy} onClick={() => act(() => api(`${path}/resume`, { method: "POST" }))} className="btn-dark mt-3 rounded-[10px] px-4 py-2 text-sm font-semibold">Resume</button>
-      )}
-      {goal.status === "failed" && goal.tasks.length === 0 && editable && (
-        <button disabled={busy} onClick={() => act(() => api(`${path}/replan`, { method: "POST" }))} className="btn-dark mt-3 rounded-[10px] px-4 py-2 text-sm font-semibold">Try again</button>
-      )}
-      {goal.error && <p className="mt-2 text-xs text-[#7a1b12]">{goal.error}</p>}
-
-      {goal.summary && (
-        <div className="chat-result-reveal mt-3 rounded-[10px] bg-bg p-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold">Nova&apos;s summary</p>
-            <CopyButton text={goalAsMarkdown(goal)} label="Copy all results" />
-          </div>
-          <RichText text={goal.summary} />
+    <div role="group" aria-label={`Goal: ${goal.text}`} data-status={goal.status} data-working={isActive(goal.status)} className="ar-run">
+      <header className="ar-run-header">
+        <div className="ar-run-strap">
+          <span className="ar-kicker"><ListChecks size={16} aria-hidden="true" /> TEAM RUN</span>
+          <span className="ar-run-pill">{isActive(goal.status) ? <WorkingIndicator /> : <StatusIcon size={13} weight="bold" aria-hidden="true" />}{runStatus[goal.status]}</span>
         </div>
-      )}
-      {waiting.count > 0 && (
-        <p className="mt-3 rounded-[10px] bg-[#fff8e5] px-3 py-2 text-xs">
-          {waiting.count} suggested {waiting.count === 1 ? "change" : "changes"} waiting for you ·{" "}
-          <button onClick={() => setOpen(waiting.firstTaskId)} className="font-semibold underline">Review</button>
-        </p>
-      )}
-      <FilesCreated goal={goal} />
-      <Link href={`/w/${snapshot.workspace.slug}/goals/${goal.id}`} className="mt-2 inline-block text-xs text-muted underline">Details</Link>
-      {error && <p role="alert" className="mt-2 text-xs text-[#b42318]">{error}</p>}
+        <p className="ar-run-title">{goal.text}</p>
+        {goal.newProject && goal.projectName && <p className="ar-run-project"><FolderSimple size={15} aria-hidden="true" />New project: {goal.projectName}</p>}
+      </header>
+
+      <div className="ar-run-body">
+        <GoalCompletion status={goal.status} />
+        {goal.status === "planning" && <p className="ar-task-note">Nova is making a plan...</p>}
+        {goal.status === "awaiting_approval" && !changing && <section className="ar-run-timeline" aria-label="Plan to review">
+          <div className="ar-section-heading"><h3>Here&apos;s the plan</h3><p className="ar-task-note">Approve it before work starts.</p></div>
+          <ol className="ar-milestones">
+            {goal.tasks.map((task) => {
+              const agent = snapshot.agents.find((a) => a.id === task.agentId);
+              return <li key={task.id} className="ar-milestone"><div className="ar-milestone-body ar-milestone-trigger">
+                {agent && <CompanionAvatar identity={agent.id} look={agent.appearance} agent={agent} size={30} />}
+                <span className="ar-milestone-copy"><strong>{planSentence(task.agentName, task.title)}</strong>{task.deliverable && <small>{task.deliverable}</small>}</span>
+              </div></li>;
+            })}
+          </ol>
+          {goal.brief && <DesignDirection text={goal.brief} />}
+          {editable && <div className="ar-plan-actions">
+            <button type="button" disabled={busy} onClick={() => start()} className="ar-btn ar-primary">Start</button>
+            <button type="button" disabled={busy} onClick={() => setChanging(true)} className="ar-btn">Change</button>
+            <button type="button" disabled={busy} onClick={() => act(() => api(`${path}/cancel`, { method: "POST" }))} className="ar-btn">Cancel</button>
+          </div>}
+        </section>}
+        {goal.status === "awaiting_approval" && changing && <PlanEditor goal={goal} editable={editable} busy={busy} onStart={start} onCancel={() => setChanging(false)} />}
+        {goal.status === "reviewing" && <p className="ar-task-note">Nova is reviewing the results</p>}
+        {goal.status === "cancelled" && <p className="ar-task-note">Stopped. {done} {done === 1 ? "task" : "tasks"} finished.</p>}
+        {goal.status === "failed" && <p className="ar-task-note">Work stopped · {done} of {goal.tasks.length} complete</p>}
+        {goal.status === "done" ? [outputs, timeline] : [timeline, outputs]}
+        {waiting.count > 0 && (
+          <div className="ar-run-alert"><span>{waiting.count} suggested {waiting.count === 1 ? "change" : "changes"} waiting for you</span>
+            <button type="button" onClick={() => setOpen(waiting.firstTaskId)} className="ar-btn">Review</button>
+          </div>
+        )}
+        {goal.status === "cancelled" && editable && goal.tasks.some((t) => t.status === "done" || t.startedAt) && (
+          <div className="ar-plan-actions"><button type="button" disabled={busy} onClick={() => act(() => api(`${path}/resume`, { method: "POST" }))} className="ar-btn ar-primary">Resume</button></div>
+        )}
+        {goal.status === "failed" && goal.tasks.length === 0 && editable && (
+          <div className="ar-plan-actions"><button type="button" disabled={busy} onClick={() => act(() => api(`${path}/replan`, { method: "POST" }))} className="ar-btn ar-primary">Try again</button></div>
+        )}
+        {goal.error && <p className="ar-error">{goal.error}</p>}
+        {error && <p role="alert" className="ar-error">{error}</p>}
+      </div>
+      <footer className="ar-run-footer"><Link href={`/w/${snapshot.workspace.slug}/goals/${goal.id}`}>Details <ArrowUpRight size={13} aria-hidden="true" /></Link></footer>
     </div>
   );
 }
@@ -170,11 +187,11 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
 function DesignDirection({ text }: { text: string }) {
   const [all, setAll] = useState(false);
   return (
-    <div className="mt-3 rounded-[10px] bg-bg p-3">
-      <p className="text-xs font-semibold">Design direction</p>
-      <p className={`mt-1 whitespace-pre-wrap text-xs ${all ? "" : "line-clamp-4"}`}>{text}</p>
+    <div className="ar-note">
+      <div className="ar-section-heading"><h3>Design direction</h3></div>
+      <p className={`mt-1 whitespace-pre-wrap ${all ? "" : "line-clamp-4"}`}>{text}</p>
       {text.split("\n").length > 4 || text.length > 300 ? (
-        <button onClick={() => setAll((a) => !a)} className="mt-1 text-xs underline">{all ? "Show less" : "Show all"}</button>
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="mt-1 text-xs underline">{all ? "Show less" : "Show all"}</button>
       ) : null}
     </div>
   );

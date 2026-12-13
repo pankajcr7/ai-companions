@@ -14,6 +14,7 @@ import { AppearanceControls } from "./settings/AppearanceControls";
 import "./dashboard.css";
 import "./chat/chat-motion.css";
 import "./studio.css";
+import "./workspace-refresh.css";
 
 // Chat history lives in the app sidebar while its state stays with the chat page.
 const SidebarContext = createContext<{ history: HTMLDivElement | null; close: () => void }>({ history: null, close: () => {} });
@@ -102,6 +103,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0"><p className="truncate text-sm font-semibold">{snapshot.workspace.name}</p><p className="text-xs text-muted">Your workspace</p></div>
           </div>
           <nav aria-label="App" className="workspace-nav">
+            <p className="workspace-nav-label" aria-hidden="true">Workspace</p>
             {nav.map(({ href, label, icon: Icon }) => {
               const active = href === base ? isChat : pathname.startsWith(href);
               return <Link key={href} href={href} onClick={close} aria-current={active ? "page" : undefined} className="workspace-nav-link"><Icon size={19} weight={active ? "fill" : "regular"} /><span>{label}</span>{active && <span className="workspace-active-dot" />}</Link>;

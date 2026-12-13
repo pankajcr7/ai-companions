@@ -21,14 +21,14 @@ async function studio(page: Page) {
     const req = route.request(); const url = new URL(req.url()); const path = url.pathname;
     const json = (body: unknown) => route.fulfill({ json: body });
     if (path === "/api/me") return json({ user: { id: "owner", name: "Avery", email: "avery@example.test" }, workspaces: [{ ...snapshot.workspace, role: "owner" }] });
-    if (path === "/api/workspaces/demo") return json(snapshot);
+    if (path === "/api/workspaces/demo" || path === "/api/workspaces/by-slug/studio") return json(snapshot);
     if (path.endsWith("/preferences")) { snapshot.preferences = req.postDataJSON(); return json({ ok: true }); }
     if (path === "/api/workspaces/demo/projects") return req.method() === "POST" ? json({ id: "created" }) : json({ projects });
     if (path.endsWith("/goals")) return json({ goals: [goal] });
     if (path.endsWith("/goals/goal")) return json({ goal });
     if (path.endsWith("/tree")) return json({ project: projects[0], entries: ["index.html", "notes.md"].map((p) => ({ path: p, kind: "file", size: 1000, isText: true, revision: 1, updatedAt: "2026-10-11T09:00:00Z" })), summary: null });
     if (path.endsWith("/files")) return json({ content: url.searchParams.get("path")?.endsWith(".html") ? website : note, revision: 1 });
-    if (path.endsWith("/preview-token")) return json({ url: "/api/preview/test/index.html" });
+    if (path.endsWith("/preview-token")) return json({ url: "/api/preview/test/index.html", entry: "index.html" });
     if (path.startsWith("/api/preview/")) return route.fulfill({ contentType: "text/html", body: website });
     if (path.endsWith("/download.zip")) return route.fulfill({ contentType: "application/zip", headers: { "content-disposition": 'attachment; filename="Acorn.zip"' }, body: "fixture" });
     if (path.endsWith("/conversations")) return json({ conversations: [{ id: "empty", title: "New chat", updatedAt: "2026-10-11" }, { id: "work", title: "Our studio website", updatedAt: "2026-10-10" }] });
@@ -50,6 +50,14 @@ test("studio gallery shows real covers, filters, and project creation", async ({
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ideas, brought to life." })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(3);
+  await expect(page.getByText("Most recently updated")).toBeVisible();
+  await page.getByLabel("Sort projects").selectOption("name");
+  await expect(page.getByRole("article").first()).toHaveAccessibleName("A thoughtful launch");
+  await page.getByLabel("Sort projects").selectOption("recent");
+  await page.getByRole("textbox", {name:"Search projects"}).fill("chapter");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toHaveAccessibleName("Our next chapter");
+  await page.getByRole("button", {name:"Clear project search"}).click();
   await expect(page.frameLocator('iframe[title="Thumbnail of Acorn website"]').getByRole("heading")).toContainText("Good things");
   await expect(page.frameLocator('iframe[title="Thumbnail of Acorn website"]').getByRole("heading")).toBeVisible();
   await page.screenshot({ path: info.outputPath("projects-desktop.png"), fullPage: true, animations: "disabled" });
@@ -59,6 +67,7 @@ test("studio gallery shows real covers, filters, and project creation", async ({
   await page.getByRole("button", { name: "All projects" }).click();
   await page.getByRole("button", { name: "Preview Acorn website", exact: true }).click();
   await expect(page.frameLocator('iframe[title="Preview of Acorn website"]').getByRole("heading")).toContainText("Good things");
+  await expect(page.getByRole("button", { name: "Expand preview" })).toHaveCount(0);
   await page.getByRole("button", { name: "Close preview" }).click();
   await page.getByRole("button", { name: "New project", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill("A new idea");
@@ -67,6 +76,50 @@ test("studio gallery shows real covers, filters, and project creation", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
   await page.screenshot({ path: info.outputPath("projects-mobile.png"), fullPage: true, animations: "disabled" });
+});
+
+test("project room keeps the files, editor, summary, preview, and mobile switch", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await studio(page);
+  await page.goto("/w/studio/projects/acorn");
+  await expect(page.getByRole("heading", {name: "Acorn website", exact:true})).toBeVisible();
+  const files = page.getByRole("region", {name: "Files", exact:true});
+  const editor = page.getByRole("region", {name: "Editor", exact:true});
+  await expect(files.getByRole("tree", {name:"Project files"})).toBeVisible();
+  await expect(editor.getByText("Choose a file to open it.")).toBeVisible();
+  await page.getByRole("button", {name:"Project summary",exact:true}).click();
+  const summary = page.getByRole("dialog", {name:"Project summary",exact:true});
+  await expect(summary.getByRole("button", {name:"Read my project"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(summary).not.toBeVisible();
+  await expect(page.getByRole("button", {name:"Project summary",exact:true})).toBeFocused();
+  await files.getByRole("textbox", {name:"Filter files"}).fill("notes");
+  await expect(files.getByRole("treeitem")).toHaveCount(1);
+  await files.getByRole("button", {name:"notes.md",exact:true}).click();
+  await expect(editor.getByLabel("Editing notes.md")).toBeVisible();
+  await expect(editor.getByText("A thoughtful launch", {exact:false})).toBeVisible();
+  await expect(page.getByRole("link", {name:"Download ZIP"})).toBeVisible();
+  await page.screenshot({path:info.outputPath("project-room-desktop.png"), animations:"disabled"});
+  const launch = page.getByRole("button", { name: "Preview", exact: true });
+  await launch.click();
+  const viewer = page.getByRole("dialog", { name: "Preview: Acorn website" });
+  await expect(viewer.frameLocator("iframe").getByRole("heading")).toContainText("Good things");
+  await expect(viewer.getByRole("link", { name: "Open in new tab" })).toHaveAttribute("href", "/api/preview/test/index.html");
+  await viewer.getByRole("button", { name: "Phone", exact: true }).click();
+  await expect(viewer.locator("iframe")).toHaveCSS("width", "390px");
+  await page.screenshot({ path: info.outputPath("project-phone-preview.png"), animations: "disabled" });
+  await viewer.getByRole("button", { name: "Reload" }).click();
+  await expect(viewer.frameLocator("iframe").getByRole("heading")).toContainText("Good things");
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  const view = page.getByRole("group", {name:"View"});
+  await expect(view.getByRole("button",{name:"Editor",exact:true})).toHaveAttribute("aria-pressed","true");
+  await view.getByRole("button",{name:"Files",exact:true}).click();
+  await expect(files).toBeVisible();
+  await expect(editor).not.toBeVisible();
+  await fits(page);
+  await page.screenshot({path:info.outputPath("project-room-mobile.png"), animations:"disabled"});
 });
 
 test("studio preview stays beside chat and switches cleanly on phones", async ({ page }, info) => {
@@ -79,9 +132,26 @@ test("studio preview stays beside chat and switches cleanly on phones", async ({
   const preview = page.getByRole("region", { name: "Work preview" });
   await expect(preview).toBeVisible();
   await expect(page.getByLabel("Message Nova")).toBeInViewport();
+  const site = preview.locator("iframe");
+  await expect(site).toHaveAttribute("sandbox", "allow-scripts allow-forms allow-downloads");
+  await expect(site).toHaveAttribute("referrerpolicy", "no-referrer");
+  await expect(preview.frameLocator("iframe").getByRole("heading")).toContainText("Good things");
   await page.screenshot({ path: info.outputPath("chat-preview-desktop.png"), fullPage: true, animations: "disabled" });
+  await preview.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect(site).toHaveCSS("width", "1280px");
+  await preview.getByRole("button", { name: "Phone", exact: true }).click();
+  await expect(site).toHaveCSS("width", "390px");
+  await preview.getByRole("button", { name: "Expand preview" }).click();
+  await expect(page.getByLabel("Message Nova")).not.toBeVisible();
+  await expect(site).toHaveCSS("width", "390px");
+  await preview.getByRole("button", { name: "Collapse preview" }).click();
+  await expect(page.getByLabel("Message Nova")).toBeVisible();
+  await preview.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(preview.getByRole("link", { name: "Download" })).toHaveAttribute("href", /download[?]path=index.html$/);
   await preview.getByLabel("Preview file").selectOption("notes.md");
   await expect(preview.getByRole("heading", { name: "A thoughtful launch" })).toBeVisible();
+  await expect(preview.getByRole("group", { name: "Preview size" })).toHaveCount(0);
+  await preview.getByRole("button", { name: "Expand preview" }).click();
   await preview.getByRole("button", { name: "Request changes" }).click();
   await expect(page.getByLabel("Message Nova")).toHaveValue("Please update notes.md in Acorn website: ");
   expect(model.sent()).toBe(0);
@@ -94,6 +164,48 @@ test("studio preview stays beside chat and switches cleanly on phones", async ({
   await preview.getByRole("button", { name: "Request changes" }).click();
   await expect(page.getByLabel("Message Nova")).toBeVisible();
   await expect(preview).not.toBeVisible();
+});
+
+test("a preview error is recoverable at phone width", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 690 });
+  await studio(page);
+  await page.route("**/preview-token", (route) => route.fulfill({
+    status: 404, json: { error: { message: "The page is not ready yet." } },
+  }), { times: 1 });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const viewer = page.getByRole("region", { name: "Work preview" });
+  await expect(viewer.getByRole("alert")).toContainText("The page is not ready yet.");
+  await viewer.getByRole("button", { name: "Try again" }).click();
+  await expect(viewer.frameLocator("iframe").getByRole("heading")).toContainText("Good things");
+  await viewer.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect(viewer.locator("iframe")).toHaveCSS("width", "1280px");
+  await expect.poll(() => viewer.frameLocator("iframe").locator("html").evaluate((el) => el.ownerDocument.defaultView!.innerWidth)).toBe(1280);
+  await expect(viewer.getByRole("button", { name: "Expand preview" })).toHaveCount(0);
+  await fits(page);
+  await viewer.getByRole("link", { name: "Open project" }).click({ trial: true });
+  await page.screenshot({ path: info.outputPath("chat-preview-320.png"), animations: "disabled" });
+  await viewer.getByRole("button", { name: "Close preview" }).click();
+  await expect(page.getByLabel("Message Nova")).toBeVisible();
+});
+
+test("phone gallery previews screens and returns to the exact file", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await studio(page);
+  await page.route("**/projects/acorn/tree", (route) => route.fulfill({
+    json: { entries: ["screens/01-home.html", "screens/02-order.html", "notes.md"].map((path) => ({ path, kind: "file" })) },
+  }));
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = page.getByRole("region", { name: "Work preview" });
+  await expect(preview.getByRole("figure")).toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await preview.getByRole("button", { name: "Open Home full size" }).click();
+  const phone = page.getByRole("dialog", { name: "Home", exact: true });
+  await expect(phone.frameLocator("iframe").getByRole("heading")).toContainText("Good things");
+  await expect.poll(() => phone.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("phone-gallery.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await preview.getByLabel("Preview file").selectOption("notes.md");
+  await expect(preview.getByRole("heading", { name: "A thoughtful launch" })).toBeVisible();
 });
 
 test("studio appearance and focus persist without losing navigation", async ({ page }, info) => {
@@ -147,6 +259,7 @@ test("studio office shows the selected companion's real task", async ({ page }, 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await studio(page);
   await page.getByRole("link", { name: "Team", exact: true }).click();
+  await page.getByRole("button", { name: "Office", exact: true }).click();
   const desk = page.getByRole("button", { name: /Mira, Designer, Working on: Design the studio website/ });
   await desk.focus();
   await expect(page.locator(".office-agent-info")).toContainText("Design the studio website");

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Slice Rush | Hand-stretched pizza</title>
+<style>
+:root { --ink:#191713; --muted:#5f5d58; --red:#c42a36; --gold:#ffb500; --paper:#fff; --cream:#fff9ec; --line:#ece8de; --edge:clamp(17px,4vw,64px); --sans:"Arial","Helvetica Neue",sans-serif; }
+* { box-sizing:border-box; } html { scroll-behavior:smooth; scroll-padding-top:85px; } body { margin:0; background:var(--paper); color:var(--ink); font:500 16px/1.5 var(--sans); overflow-wrap:break-word; }
+a { color:inherit; } a:focus-visible { outline:3px solid #9b2430; outline-offset:5px; } p,h1,h2,h3,figure { margin:0; } .skip { position:fixed; top:8px; left:8px; z-index:30; background:#fff; padding:8px; transform:translateY(-150%); } .skip:focus { transform:none; }
+.wrap { width:min(calc(100% - 2*var(--edge)),1320px); margin-inline:auto; } .mast { position:sticky; top:0; z-index:10; background:#fff; box-shadow:0 2px 11px #2218060b; }
+.mast-inner { min-height:79px; display:flex; gap:15px; align-items:center; justify-content:space-between; }
+.brand { display:inline-flex; align-items:center; gap:9px; text-decoration:none; font:900 clamp(15px,2.1vw,25px)/.9 var(--sans); letter-spacing:-.065em; white-space:nowrap; }
+.brand-mark { position:relative; width:34px; height:38px; flex:none; rotate:-12deg; }
+.brand-mark::before { content:""; position:absolute; inset:2px; clip-path:polygon(0 0,100% 0,50% 100%); background:radial-gradient(circle at 40% 22%,var(--red) 0 9%,transparent 10%),radial-gradient(circle at 64% 37%,var(--red) 0 7%,transparent 8%),radial-gradient(circle at 47% 60%,var(--red) 0 9%,transparent 10%),linear-gradient(#88431f 0 10%,#db8b23 10% 22%,#ffbe20 22%); border-radius:42% 42% 0 0; }
+.mast nav { display:flex; align-items:center; gap:clamp(12px,3vw,46px); }
+.mast nav a { text-decoration:none; font-size:clamp(10px,1.38vw,15px); font-weight:820; text-transform:uppercase; white-space:nowrap; }
+.mast nav a:first-child { color:var(--red); box-shadow:0 2px 0 var(--red); padding-block:7px; }
+.mast nav a:hover { color:var(--red); }
+.hero { position:relative; isolation:isolate; min-height:clamp(380px,52vw,790px); display:grid; align-items:center; grid-template-columns:minmax(0,1fr) minmax(0,1.04fr); padding-inline:var(--edge); overflow:hidden; }
+.hero-copy { z-index:2; position:relative; padding-block:40px; }
+.hero-copy h1 { font:850 clamp(44px,5.2vw,81px)/1.045 var(--sans); letter-spacing:-.068em; margin-bottom:clamp(12px,2.1vw,28px); max-width:11ch; }
+.hero-copy h1 span { color:var(--red); }
+.hero-copy p { max-width:34ch; font-size:clamp(14px,1.7vw,23px); line-height:1.52; color:var(--muted); }
+.cta { display:inline-flex; align-items:center; justify-content:center; gap:11px; min-height:49px; margin-top:clamp(17px,3vw,39px); padding:10px 24px; border-radius:99px; background:var(--gold); color:#302306; text-decoration:none; font-size:clamp(11px,1.5vw,17px); font-weight:850; text-transform:uppercase; }
+.cta:hover { background:#ffca38; transform:translateY(-2px); } .cta span { font-size:1.2em; line-height:1; }
+.hero-art { --disk:clamp(235px,36vw,550px); position:relative; display:grid; align-items:center; justify-items:center; isolation:isolate; min-height:clamp(330px,50vw,730px); }
+.hero-art::before { content:""; position:absolute; z-index:-2; width:clamp(450px,75vw,1120px); aspect-ratio:1; border-radius:50%; background:var(--gold); right:-102%; top:50%; translate:0 -48%; }
+.hero-photo { display:block; width:min(94%,590px); height:auto; margin-right:8%; filter:drop-shadow(15px 27px 17px #54220757); transition:transform .65s cubic-bezier(.2,.75,.2,1); }
+.hero-art:hover .hero-photo { transform:rotate(4deg) scale(1.022); }
+.oven-badge { display:grid; place-items:center; align-content:center; gap:3px; position:absolute; right:2%; top:58%; rotate:10deg; width:clamp(70px,9vw,128px); aspect-ratio:1; border:2px dashed #79450f; border-radius:50%; color:#54300c; font-size:clamp(7px,1.05vw,12px); text-align:center; font-weight:850; letter-spacing:.11em; line-height:1.14; }
+.oven-badge b { font-size:1.45em; letter-spacing:0; }
+.fresh { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:clamp(24px,6vw,95px); padding-block:clamp(37px,7.9vw,114px); }
+.fresh-art { overflow:hidden; border-radius:clamp(14px,2.2vw,30px); background:#eee3d2; }
+.fresh-art img { display:block; width:100%; height:auto; }
+.eyebrow { display:flex; align-items:center; gap:12px; font-size:clamp(12px,1.45vw,17px); font-weight:800; color:var(--red); }
+.eyebrow::after { content:""; width:47px; height:1px; background:currentColor; }
+.fresh h2,.menu h2,.visit h2 { font:850 clamp(29px,4vw,58px)/1.075 var(--sans); letter-spacing:-.045em; margin-top:9px; }
+.fresh p,.visit p { color:var(--muted); max-width:43ch; margin-top:13px; font-size:clamp(13px,1.6vw,18px); }
+.menu { padding-block:clamp(25px,5vw,67px) clamp(40px,7vw,85px); }
+.menu-head { margin-bottom:clamp(18px,3.8vw,45px); }
+.menu-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(10px,2.4vw,35px); list-style:none; padding:0; margin:0; }
+.dish { min-width:0; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:clamp(13px,2.2vw,31px); background:#fff; transition:box-shadow .22s,transform .22s; }
+.dish:hover { box-shadow:0 9px 26px #542d0b15; transform:translateY(-4px); }
+.dish-photo { overflow:hidden; background:#eee3d2; aspect-ratio:720/501; }
+.dish-photo img { display:block; width:100%; height:auto; transition:transform .55s cubic-bezier(.2,.75,.2,1); }
+.dish:hover img { transform:scale(1.045); }
+.dish-copy { padding:clamp(12px,2vw,26px); }
+.dish-title { display:flex; align-items:start; gap:6px; justify-content:space-between; }
+.dish h3 { font-size:clamp(13px,1.78vw,22px); line-height:1.15; letter-spacing:-.035em; }
+.dish strong { font-size:clamp(12px,1.65vw,19px); color:var(--red); white-space:nowrap; }
+.dish p { font-size:clamp(11px,1.28vw,15px); color:var(--muted); margin:8px 0 11px; }
+.menu-note { margin:14px 0 0; color:var(--muted); font-size:12px; }
+.visit { background:var(--cream); padding-block:clamp(32px,7vw,95px); }
+.visit-inner { display:grid; align-items:center; grid-template-columns:1fr 1fr; gap:32px; }
+.quality { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0; margin:0; list-style:none; }
+.quality li { display:grid; justify-items:start; gap:6px; padding:13px; border:1px solid #eadabc; border-radius:13px; font-size:clamp(11px,1.35vw,17px); font-weight:760; }
+.quality i { width:28px; height:28px; display:grid; place-items:center; background:var(--gold); border-radius:50%; font:800 13px/1 var(--sans); }
+footer { background:#221c15; color:#fff5dd; }
+.footer-inner { display:flex; justify-content:space-between; align-items:center; min-height:69px; gap:12px; font-size:11px; }
+@media (max-width:900px) { .oven-badge { right:0; }.hero-photo { margin-right:9%; }.mast-inner { min-height:64px; } }
+@media (max-width:620px) { .hero-copy h1 { font-size:clamp(33px,7.6vw,46px); }.hero-art { min-height:320px; }.oven-badge { display:none; }.hero-art::before { right:-157%; }.hero-photo { width:100%; margin-right:0; }.fresh { gap:18px; }.mast-inner { min-height:56px; }.mast nav { gap:12px; }.cta { min-height:43px; padding-inline:12px; }.visit-inner { gap:15px; } }
+@media (max-width:480px) { .hero { grid-template-columns:1fr; }.hero-copy { padding-block:29px 14px; }.hero-copy h1 { max-width:12ch; }.hero-art { min-height:260px; }.hero-art::before { width:435px;right:-47%; }.hero-photo { width:min(80%,315px); margin-right:6%; }.fresh,.visit-inner,.menu-grid { grid-template-columns:1fr; }.fresh-art img { aspect-ratio:1.55; object-fit:cover; object-position:center 62%; }.menu-grid { gap:14px; }.dish h3 { font-size:18px; }.dish p { font-size:14px; } }
+@media(prefers-reduced-motion:no-preference){
+ .hero-copy h1,.hero-copy p,.hero-copy .cta { animation:words-in .66s cubic-bezier(.16,.78,.22,1) both; }.hero-copy p { animation-delay:.1s; }.hero-copy .cta { animation-delay:.2s;transition:background .22s,transform .22s; }
+ .hero-photo { animation:plate-in .86s cubic-bezier(.16,.78,.22,1) backwards; }
+ .oven-badge { animation:words-in .72s cubic-bezier(.16,.78,.22,1) .23s backwards; }
+ @keyframes words-in { from { opacity:0; translate:0 15px; } to { opacity:1;translate:0; } }
+ @keyframes plate-in { from { opacity:0;translate:22px 14px;rotate:-7deg;scale:.94; } to { opacity:1;translate:0;rotate:0;scale:1; } }
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hero-photo,.dish,.dish-photo img{transition:none}.cta:hover,.dish:hover,.dish:hover img,.hero-art:hover .hero-photo{transform:none}}
+</style>
+</head>
+<body id="top">
+<a href="#main" class="skip">Skip to content</a>
+<header class="mast"><div class="mast-inner wrap">
+  <a class="brand" href="#top"><i class="brand-mark" aria-hidden="true"></i>SLICE RUSH</a>
+  <nav aria-label="Main"><a href="#top">Home</a><a href="#menu">Menu</a><a href="#about">Our kitchen</a></nav>
+</div></header>
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy"><h1 id="hero-title">Hot pies. <br> No <span>shortcuts.</span></h1><p>Hand-stretched dough, bright tomato sauce, and a blistered crust. Good pizza starts with the basics.</p><a class="cta" href="#menu">See the menu <span aria-hidden="true">↗</span></a></div>
+  <figure class="hero-art">
+    <img class="hero-photo" src="./slice-rush/hero.webp" srcset="./slice-rush/hero-560.webp 560w, ./slice-rush/hero.webp 1040w" sizes="(max-width:480px) 76vw, (max-width:1280px) 45vw, 590px" width="1040" height="1010" alt="Margherita pizza with fresh basil, mozzarella and a blistered crust" fetchpriority="high">
+    <span class="oven-badge" aria-hidden="true"><b>48 HRS</b> SLOW DOUGH<br> HOT OVEN</span>
+  </figure>
+</section>
+<section class="fresh wrap" aria-labelledby="fresh-title"><figure class="fresh-art"><img src="./slice-rush/dough.webp" width="1000" height="770" loading="lazy" decoding="async" alt="A cook presses pizza dough by hand on a floured wooden counter"></figure><div><span class="eyebrow">From the oven</span><h2 id="fresh-title">Made fresh.<br>Baked to order.</h2><p>The dough rests for two days for a light middle and a crust worth eating. Then we stretch it, top it, and bake it to order.</p></div></section>
+<section id="menu" class="menu wrap" aria-labelledby="menu-title"><header class="menu-head"><span class="eyebrow">Popular pies</span><h2 id="menu-title">The pies.</h2></header>
+  <ul class="menu-grid">
+   <li class="dish"><figure class="dish-photo"><img src="./slice-rush/pepperoni.webp" width="720" height="501" loading="lazy" decoding="async" alt="Blistered pepperoni pizza topped with basil leaves"></figure><div class="dish-copy"><div class="dish-title"><h3>The Rush Pie</h3><strong>$18</strong></div><p>Cup pepperoni, crushed tomato, mozzarella, basil.</p></div></li>
+   <li class="dish"><figure class="dish-photo"><img src="./slice-rush/margherita.webp" width="720" height="501" loading="lazy" decoding="async" alt="A Margherita slice lifted from the pie with melted mozzarella stretching"></figure><div class="dish-copy"><div class="dish-title"><h3>Sunday Margherita</h3><strong>$16</strong></div><p>Fresh mozzarella, crushed tomato, torn basil.</p></div></li>
+   <li class="dish"><figure class="dish-photo"><img src="./slice-rush/mushroom.webp" width="720" height="501" loading="lazy" decoding="async" alt="Close-up of a creamy mushroom pizza with melted cheese and herbs"></figure><div class="dish-copy"><div class="dish-title"><h3>After Hours</h3><strong>$19</strong></div><p>Roasted mushrooms, garlic cream, thyme, and pecorino.</p></div></li>
+  </ul><p class="menu-note">14-inch pizzas · Sample menu and prices.</p>
+</section>
+<section id="about" class="visit"><div class="visit-inner wrap"><div><span class="eyebrow">Our kitchen</span><h2>A better crust starts with time.</h2><p>We make the dough slowly and cook it fast. Look for the little charred spots on the edge.</p></div><ul class="quality"><li><i aria-hidden="true">01</i>48-hour dough</li><li><i aria-hidden="true">02</i>Hand-stretched</li><li><i aria-hidden="true">03</i>Crushed tomato</li><li><i aria-hidden="true">04</i>Baked to order</li></ul></div></section>
+</main>
+<footer><div class="footer-inner wrap"><span>Slice Rush · Fictional restaurant demo</span><a href="#top">Back to top ↑</a></div></footer>
+</body>
+</html>

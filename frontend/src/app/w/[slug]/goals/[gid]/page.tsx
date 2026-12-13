@@ -10,7 +10,7 @@ export default function GoalPage() {
   const { snapshot } = useWorkspace();
   const home = `/w/${snapshot.workspace.slug}`;
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1">
+    <div className="mx-auto w-full max-w-[960px] min-w-0 flex-1">
       <GoalPanel goalId={gid} onClose={() => router.push(home)} onWorking={() => {}} onOpenGoal={(id) => router.push(`${home}/goals/${id}`)} />
     </div>
   );

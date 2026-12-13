@@ -3,17 +3,18 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUpRight } from "@phosphor-icons/react";
+import { hopCompanion } from "./companion-hop";
 
 const crew = [
   { slug: "rhea", name: "Rhea", role: "Video", line: "Turns a brief into a motion piece or a tighter cut.", href: "#motion-graphics" },
   { slug: "sana", name: "Sana", role: "Websites", line: "Builds the pages and frontends people use.", href: "#full-stack" },
-  { slug: "nova", name: "Nova", role: "Team lead", line: "Turns your idea into a plan and brings the right teammates together.", href: "#team" },
-  { slug: "lina", name: "Lina", role: "Images", line: "Develops the visual direction and creates imagery for it.", href: "#image-generation" },
-  { slug: "kofi", name: "Kofi", role: "Apps", line: "Builds the APIs and logic behind working apps.", href: "#full-stack" },
+  { slug: "nova", name: "Nova", role: "Team lead", line: "Turns your idea into a plan and brings the right teammates together.", href: "#product" },
+  { slug: "lina", name: "Lina", role: "Images", line: "Develops the visual direction and creates imagery for it.", href: "#product" },
+  { slug: "kofi", name: "Kofi", role: "Apps", line: "Builds the APIs and logic behind working apps.", href: "#mobile-apps" },
 ] as const;
 
 const outputs = [
-  ["Websites", "#full-stack"], ["Videos", "#motion-graphics"], ["Images", "#image-generation"], ["Apps", "#full-stack"],
+  ["Websites", "#full-stack"], ["Videos", "#motion-graphics"], ["Images", "#product"], ["Apps", "#mobile-apps"],
 ] as const;
 
 export function CompanionHero() {
@@ -91,12 +92,20 @@ export function CompanionHero() {
             <div className={`kh-slot kh-slot-${agent.slug}`} key={agent.slug}>
               <button type="button" className="kh-agent" aria-label={`${agent.name}, ${agent.role}`} aria-pressed={selected === i}
                 aria-controls="kh-identity" data-featured={active === i}
-                onPointerEnter={event => { if (event.pointerType !== "touch") setHovered(i); }}
-                onFocus={() => setHovered(i)} onBlur={() => setHovered(null)}
+                onPointerEnter={event => {
+                  if (event.pointerType === "mouse" || event.pointerType === "pen") {
+                    setHovered(i);
+                    hopCompanion(event.currentTarget, i % 2 ? 1 : -1);
+                  }
+                }}
+                onFocus={event => {
+                  setHovered(i);
+                  if (event.currentTarget.matches(":focus-visible")) hopCompanion(event.currentTarget, i % 2 ? 1 : -1);
+                }} onBlur={() => setHovered(null)}
                 onClick={() => { setSelected(i); setHovered(null); }}>
                 <span className="kh-sprite">
                   <Image src={`/hero-companions/${agent.slug}.webp`} alt="" width={720} height={720}
-                    preload={agent.slug === "nova"} loading={agent.slug === "nova" ? undefined : "eager"} unoptimized />
+                    preload={agent.slug === "nova"} loading={agent.slug === "nova" ? undefined : "eager"} data-companion-hop unoptimized />
                 </span>
                 <span className="kh-portrait-name" aria-hidden="true">{agent.name}</span>
               </button>

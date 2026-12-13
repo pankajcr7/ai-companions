@@ -1,0 +1,54 @@
+/* A clean transcript: the brief is a contained note, replies read like a document. */
+.workspace-shell .chat-thread[data-empty="true"] .ct-log > .chat-welcome:last-child { display:flex; }
+.workspace-shell .ct-log { scrollbar-width:none; overscroll-behavior-y:contain; overflow-anchor:none; }
+.workspace-shell .ct-log::-webkit-scrollbar { display:none; }
+.workspace-shell .chat-log.ct-log { gap:clamp(20px,3.7vh,36px); padding:12px 3px 20px; }
+.workspace-shell .chat-thread[data-empty="true"] .ct-log { padding:0; }
+.workspace-shell .chat-message.ct-message {
+  flex:none; min-width:0; overflow-wrap:anywhere;
+}
+.workspace-shell .ct-message.chat-message-user {
+  max-width:min(88%, 61ch); display:flex; flex-direction:column;
+  gap:4px; padding:10px 15px 13px; border:1px solid var(--line);
+  border-radius:17px 17px 5px 17px; background:var(--workspace-soft,var(--bg));
+  white-space:normal;
+}
+.ct-prompt { white-space:pre-wrap; font-size:14px; line-height:1.6; }
+.workspace-shell .ct-message.chat-message-assistant {
+  width:100%; padding:0 9px 5px 0; border:0;
+}
+.ct-author { display:flex; align-items:center; gap:8px; min-height:19px; font-size:11px; font-weight:700; color:var(--ink); }
+.chat-message-assistant > .ct-author { margin-bottom:11px; font-size:13px; }
+.ct-author time { color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; font-weight:500; margin-inline-start:2px; }
+.ct-author-avatar { display:grid; place-items:center; flex:none; width:33px; height:33px; border-radius:11px; background:var(--workspace-soft,var(--bg)); border:1px solid var(--line); }
+.ct-reply { max-width:71ch; min-width:0; }
+.ct-reply .rich { font-size:14px; line-height:1.72; }
+.ct-reply-footer { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--muted); font-size:11px; margin-top:11px; }
+.ct-reply-footer button,.ct-latest,.ct-team-stop {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:6px 10px; min-height:30px; border:1px solid var(--line);
+  background:var(--paper); border-radius:999px; font-size:11px; font-weight:650; color:var(--ink);
+}
+.ct-reply-footer button:hover,.ct-latest:hover,.ct-team-stop:hover { background:var(--workspace-soft,var(--bg)); text-decoration:none; }
+.ct-reply-note { display:inline-block; font-size:12px; color:var(--muted); padding:4px 0; }
+.ct-reply-note[data-error="true"] { color:light-dark(#992d29,#ffa9a6); }
+.ct-latest { align-self:center; flex-shrink:0; margin:0 0 8px; box-shadow:0 4px 15px color-mix(in srgb,var(--ink) 8%,transparent); }
+.ct-team-status {
+  display:flex; gap:12px; align-items:center; flex-shrink:0; padding:10px 13px; margin:6px 22px 0;
+  border:1px solid var(--line); border-radius:14px; background:var(--workspace-soft,var(--bg));
+}
+.ct-team-live { display:flex; flex:1; align-items:center; gap:10px; min-width:0; font-size:12px; }
+.ct-team-live strong,.ct-team-live div > span { display:block; }
+.ct-team-live div > span { color:var(--muted); font-size:11px; margin-top:2px; }
+.ct-team-status progress { appearance:none; width:clamp(48px,12vw,120px); height:5px; flex-shrink:0; border:0; border-radius:8px; overflow:hidden; background:var(--line); color:var(--ink); }
+.ct-team-status progress::-webkit-progress-bar { background:var(--line); }
+.ct-team-status progress::-webkit-progress-value { background:var(--ink); border-radius:8px; }
+.ct-team-status progress::-moz-progress-bar { background:var(--ink); border-radius:8px; }
+.ct-team-stop { min-height:34px; min-width:max-content; }
+@media(max-width:560px) {
+  .workspace-shell .chat-message.ct-message { padding-inline:0; }
+  .workspace-shell .ct-message.chat-message-user { max-width:92%; padding-inline:12px; }
+  .workspace-shell .chat-log.ct-log { padding-right:0; }
+  .ct-team-status { margin-inline:9px; gap:8px; }
+  .ct-team-status progress { width:38px; }
+}
