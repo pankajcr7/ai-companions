@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daylight room · Sunroom Studios</title>
+  <link rel="stylesheet" href="/booking.css">
+  <script type="module" src="/booking.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="34" height="32" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M2 26h32M7 31h22M18 1v8M7 4l4 7M29 4l-4 7M1 12l7 5M35 12l-7 5M8 26a10 10 0 0 1 20 0"/>
+      </svg>Sunroom
+    </div>
+    <label for="guest">Demo guest
+      <select id="guest"><option value="alex">Alex</option><option value="sam">Sam</option></select>
+    </label>
+  </header>
+  <main>
+    <section aria-labelledby="title">
+      <div class="art">
+        <svg viewBox="0 0 700 490" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Warm afternoon light through two arched windows, a wooden stool and a leafy plant in the studio">
+          <defs>
+            <linearGradient id="wall" x2="0.98" y2="0.15"><stop stop-color="#c17a58"/><stop offset="1" stop-color="#efbf8c"/></linearGradient>
+            <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#bfcfbc"/><stop offset="1" stop-color="#ffeba7"/></linearGradient>
+            <linearGradient id="tile" x2=".3" y2="1"><stop stop-color="#955134"/><stop offset=".9" stop-color="#e8a771"/></linearGradient>
+            <linearGradient id="clay"><stop stop-color="#632f26"/><stop offset=".55" stop-color="#aa4e2d"/><stop offset="1" stop-color="#de8650"/></linearGradient>
+            <g id="window">
+              <path d="M0 310V100a100 100 0 0 1 200 0v210Z" fill="#a35a3e"/>
+              <path d="M18 310V100a91 91 0 0 1 182 0v210Z" fill="url(#glass)"/>
+              <path d="M18 270Q80 200 200 240V310H18Z" fill="#a6ae7d"/>
+              <path d="M18 292Q100 285 200 217V310H18Z" fill="#7a8962"/>
+              <path d="M109 9v301M18 109h182M18 211h182" stroke="#fff2ce" stroke-width="7"/>
+              <path d="M0 310h200l14 12H-5Z" fill="#ffdc9d"/>
+              <path d="M-5 322h219v8H-5Z" fill="#ad603e"/>
+            </g>
+            <path id="leaf" d="M0 0Q-19-76-94-75Q-82-13 0 0Z"/>
+          </defs>
+          <path fill="url(#wall)" d="M0 0h700v490H0z"/>
+          <path fill="#703c2e" opacity=".2" d="M0 0h75v380L0 442z"/>
+          <use href="#window" x="133" y="-9"/>
+          <use href="#window" x="408" y="-9"/>
+          <path d="M75 376h625v114H0v-52Z" fill="url(#tile)"/>
+          <path d="M142 321h193L136 490H0v-50zm277 0h191L412 490H222z" fill="#ffe4a5" opacity=".74"/>
+          <path d="M250 321 52 490M520 321 322 490" stroke="#bd754c" stroke-width="9" opacity=".75"/>
+          <ellipse cx="426" cy="422" rx="132" ry="16" fill="#58271a" opacity=".38"/>
+          <path d="M425 301 395 420m121-119 30 119m-74-121v98M409 373h124" stroke="#592f23" stroke-width="12"/>
+          <path d="M419 302 389 420m124-121 29 121" stroke="#b26a3d" stroke-width="5"/>
+          <path d="M393 292h155v14a77.5 17 0 0 1-155 0Z" fill="#723721"/>
+          <ellipse cx="470.5" cy="292" rx="77.5" ry="17" fill="#f4b55e"/>
+          <ellipse cx="133" cy="435" rx="88" ry="13" fill="#592e23" opacity=".6"/>
+          <path d="M150 364Q123 238 188 143m-46 154Q126 224 65 205m75 122q26-76 97-78" fill="none" stroke="#293e2c" stroke-width="6"/>
+          <g fill="#223e31"><use href="#leaf" transform="translate(142 296)"/><use href="#leaf" transform="translate(144 324) scale(-1 .82)"/><use href="#leaf" transform="translate(148 218) rotate(20)"/></g>
+          <g fill="#516239"><use href="#leaf" transform="translate(145 263) scale(-1 1.2)"/><use href="#leaf" transform="translate(145 328) rotate(-20)"/><use href="#leaf" transform="translate(165 194) scale(-.7 1.1)"/></g>
+          <path d="M87 340h116l-16 91q-42 14-84 0Z" fill="url(#clay)"/>
+          <ellipse cx="145" cy="340" rx="58" ry="10" fill="#76361f"/>
+          <path d="M87 340q58 20 116 0" fill="none" stroke="#e99c62" stroke-width="6"/>
+        </svg>
+        <span>Studio 01</span>
+      </div>
+      <h1 id="title">The daylight room</h1>
+      <p class="description">An airy photography studio with warm plaster walls, arched windows and a soft, south-facing glow.</p>
+      <ul class="details"><li>60 minutes</li><li>Up to 6 people</li><li>Natural light</li></ul>
+    </section>
+    <section class="panel" aria-labelledby="schedule">
+      <p class="overline">Saturday · Sample schedule</p>
+      <h2 id="schedule">Choose a time</h2>
+      <p class="zone">All times are local to the studio.</p>
+      <div id="slots"></div>
+      <p id="status" role="status">Checking availability…</p>
+      <button id="retry" type="button" hidden>Refresh availability</button>
+      <div class="reservations">
+        <h3>My bookings</h3>
+        <ul id="mine"></ul>
+      </div>
+    </section>
+  </main>
+  <footer><strong>Local demo</strong><span>Switch guests to try both sides of a booking. No real reservations. Stopping the server clears all sample data.</span></footer>
+</body>
+</html>

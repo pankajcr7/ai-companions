@@ -52,8 +52,9 @@ test("planning, tasks and review get the mobile texts only for mobile goals", ()
   expect(review()).not.toContain("MOBILE SCREEN GUIDE");
 });
 
-test("the screen guide names the phone size, Tailwind, the look file and tap targets, and stays short", () => {
+test("the screen guide names the phone size, offline style, flow and tap targets, and stays short", () => {
   expect(MOBILE_GUIDE.startsWith("MOBILE SCREEN GUIDE")).toBe(true);
-  for (const part of ["390×844", "https://cdn.tailwindcss.com", "design/identity.md", "design/screens.md", "44 px", "screens/NN-name.html"]) expect(MOBILE_GUIDE).toContain(part);
+  for (const part of ["390×844", "inline CSS", "design/flow.json", "design/identity.md", "design/screens.md", "44 px", "screens/NN-name.html"]) expect(MOBILE_GUIDE).toContain(part);
+  expect(MOBILE_GUIDE).not.toContain("https://cdn.tailwindcss.com");
   expect(MOBILE_GUIDE.length).toBeLessThan(2000);
 });

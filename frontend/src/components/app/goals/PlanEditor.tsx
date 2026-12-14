@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { removeTask, type DraftTask, type GoalDTO } from "@/lib/goals";
+import { DELIVERABLE_LABEL, removeTask, type DraftTask, type GoalDTO } from "@/lib/goals";
 import { useWorkspace } from "@/lib/workspace";
 
 const field = "mt-1 w-full rounded-[8px] border border-line bg-paper px-2.5 py-1.5 text-sm";
@@ -10,7 +10,8 @@ const clean = (tasks: DraftTask[]) =>
 
 export function PlanEditor({ goal, editable, busy, onStart, onCancel }: { goal: GoalDTO; editable: boolean; busy: boolean; onStart: (tasks: DraftTask[], projectName?: string, brief?: string | null) => void; onCancel: () => void }) {
   const { snapshot } = useWorkspace();
-  const [tasks, setTasks] = useState<DraftTask[]>(() => goal.tasks.map(({ agentId, title, instructions, deliverable, criteria, dependsOn }) => ({ agentId, title, instructions, deliverable, criteria, dependsOn })));
+  const outputs = goal.deliverables ?? [];
+  const [tasks, setTasks] = useState<DraftTask[]>(() => goal.tasks.map(({ agentId, title, instructions, deliverable, deliverableKind, criteria, dependsOn }) => ({ agentId, title, instructions, deliverable, deliverableKind, criteria, dependsOn })));
   const [projectName, setProjectName] = useState(goal.projectName ?? "");
   const [brief, setBrief] = useState(goal.brief ?? "");
   const companions = snapshot.agents.filter((a) => a.kind === "ai" && a.status === "active");
@@ -19,7 +20,9 @@ export function PlanEditor({ goal, editable, busy, onStart, onCancel }: { goal: 
     return !!(a?.model && snapshot.connections.some((c) => c.id === a.connectionId));
   };
   const notReady = [...new Set(tasks.filter((t) => !ready(t.agentId)).map((t) => snapshot.agents.find((a) => a.id === t.agentId)?.name ?? "A companion"))];
-  const incomplete = clean(tasks).some((t) => !t.title || !t.instructions || !t.deliverable || !t.criteria.length);
+  const unassigned = outputs.some(({ kind }) => !tasks.some((t) => t.deliverableKind === kind)) ||
+    (outputs.length > 0 && tasks.some((t) => !outputs.some(({ kind }) => kind === t.deliverableKind)));
+  const incomplete = unassigned || clean(tasks).some((t) => !t.title || !t.instructions || !t.deliverable || !t.criteria.length);
   const update = (i: number, patch: Partial<DraftTask>) => setTasks((ts) => ts.map((t, j) => (j === i ? { ...t, ...patch } : t)));
 
   return (
@@ -37,6 +40,15 @@ export function PlanEditor({ goal, editable, busy, onStart, onCancel }: { goal: 
       {tasks.map((t, i) => (
         <fieldset key={i} disabled={!editable} className="rounded-[12px] border border-line p-3">
           <legend className="px-1 text-xs text-muted">Task {i + 1}</legend>
+          {outputs.length > 1 && (
+            <label className="mb-2 block text-xs font-medium">
+              Output
+              <select value={t.deliverableKind ?? ""} onChange={(e) => update(i, { deliverableKind: outputs.find((d) => d.kind === e.target.value)?.kind })} className={field}>
+                <option value="" disabled>Choose an output</option>
+                {outputs.map(({ kind }) => <option key={kind} value={kind}>{DELIVERABLE_LABEL[kind]}</option>)}
+              </select>
+            </label>
+          )}
           <label className="block text-xs font-medium">
             Companion
             <select value={t.agentId} onChange={(e) => update(i, { agentId: e.target.value })} className={field}>
@@ -61,13 +73,14 @@ export function PlanEditor({ goal, editable, busy, onStart, onCancel }: { goal: 
       {editable && tasks.length < 6 && (
         <button
           type="button"
-          onClick={() => setTasks((ts) => [...ts, { agentId: companions[0]?.id ?? "", title: "", instructions: "", deliverable: "", criteria: [""], dependsOn: [] }])}
+          onClick={() => setTasks((ts) => [...ts, { agentId: companions[0]?.id ?? "", title: "", instructions: "", deliverable: "", deliverableKind: outputs.length === 1 ? outputs[0].kind : undefined, criteria: [""], dependsOn: [] }])}
           className="btn-light rounded-[10px] px-3 py-2 text-sm font-semibold"
         >
           Add task
         </button>
       )}
       {notReady.length > 0 && <p role="alert" className="text-sm text-[#b42318]">Choose an AI model for {notReady.join(", ")} before starting, or give their tasks to someone else.</p>}
+      {unassigned && <p role="alert" className="text-sm text-[#b42318]">Choose an output for each task. Every output needs at least one task.</p>}
       {editable && (
         <div className="flex gap-2">
           <button disabled={busy || notReady.length > 0 || incomplete || (goal.newProject && !projectName.trim())} onClick={() => onStart(clean(tasks), goal.newProject ? projectName.trim() : undefined, brief.trim() || null)} className="btn-dark rounded-[10px] px-4 py-2 text-sm font-semibold disabled:opacity-60">Start</button>

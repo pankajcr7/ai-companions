@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ArrowUpRight, CaretDown, Check, ClipboardText, Clock, FolderSimple, ListChecks, Pause, WarningCircle } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
-import { isActive, pendingChanges, planSentence, type DraftTask, type GoalDTO } from "@/lib/goals";
+import { DELIVERABLE_LABEL, isActive, pendingChanges, planBody, planSentence, type DraftTask, type GoalDTO } from "@/lib/goals";
+import { GoalOutputs } from "./GoalOutputs";
 import { goalAsMarkdown } from "@/lib/rich";
 import { canEdit } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -73,7 +74,7 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
   }
   const start = (tasks?: DraftTask[], projectName?: string, brief?: string | null) =>
     act(async () => {
-      if (tasks) await api(`${path}/plan`, { method: "PUT", body: { tasks, projectName, brief } });
+      if (tasks) await api(`${path}/plan`, { method: "PUT", body: planBody(goal, tasks, projectName, brief) });
       await api(`${path}/start`, { method: "POST" });
       setChanging(false);
     });
@@ -104,7 +105,7 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
                 aria-controls={expanded ? detail : undefined} className="ar-milestone-trigger">
                 {agent && <CompanionAvatar identity={agent.id} look={agent.appearance} agent={agent} size={30} />}
                 <span className="ar-milestone-copy">
-                  <strong>{task.title}</strong><small>{task.agentName}{task.deliverable ? ` · ${task.deliverable}` : ""}</small>
+                  <strong>{task.title}</strong><small>{[task.agentName, task.deliverableKind && DELIVERABLE_LABEL[task.deliverableKind], task.deliverable].filter(Boolean).join(" · ")}</small>
                 </span>
                 <span className="ar-task-state"><TaskIcon size={13} aria-hidden="true" />{label}</span>
                 <CaretDown size={14} aria-hidden="true" />
@@ -136,6 +137,7 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
         </div>
         <p className="ar-run-title">{goal.text}</p>
         {goal.newProject && goal.projectName && <p className="ar-run-project"><FolderSimple size={15} aria-hidden="true" />New project: {goal.projectName}</p>}
+        <GoalOutputs goal={goal} />
       </header>
 
       <div className="ar-run-body">
@@ -148,7 +150,7 @@ export function GoalCard({ goalId, onStatus }: { goalId: string; onStatus?: (goa
               const agent = snapshot.agents.find((a) => a.id === task.agentId);
               return <li key={task.id} className="ar-milestone"><div className="ar-milestone-body ar-milestone-trigger">
                 {agent && <CompanionAvatar identity={agent.id} look={agent.appearance} agent={agent} size={30} />}
-                <span className="ar-milestone-copy"><strong>{planSentence(task.agentName, task.title)}</strong>{task.deliverable && <small>{task.deliverable}</small>}</span>
+                <span className="ar-milestone-copy"><strong>{planSentence(task.agentName, task.title)}</strong><small>{[task.deliverableKind && DELIVERABLE_LABEL[task.deliverableKind], task.deliverable].filter(Boolean).join(" · ")}</small></span>
               </div></li>;
             })}
           </ol>

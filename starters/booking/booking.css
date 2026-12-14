@@ -1,0 +1,81 @@
+:root {
+  --ink: #183934;
+  --muted: #596864;
+  --line: #d7ddd5;
+  --green: #166052;
+  background: #f8f6f0;
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { max-width: 1200px; padding: 0 clamp(20px, 5vw, 64px); margin: auto; }
+button, select { color: inherit; font: inherit; cursor: pointer; }
+button { border: 0; background: none; padding: 0; }
+:focus-visible { outline: 3px solid #9f421d; outline-offset: 3px; }
+h1, h2, h3, p, ul { margin: 0; }
+ul { list-style: none; padding: 0; }
+header, .brand, label, footer, #mine li, .details { display: flex; align-items: center; }
+header { justify-content: space-between; padding: 24px 0; border-bottom: 1px solid var(--line); }
+.brand, h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; line-height: 1.06; letter-spacing: -.045em; }
+.brand { gap: 9px; font-size: 30px; }
+.brand svg { color: #b34d28; }
+label { gap: 10px; font-size: 14px; }
+select { min-height: 44px; padding: 0 12px; border: 1px solid #aebdb2; background: #fffefa; border-radius: 22px; font-weight: 600; }
+main { display: grid; grid-template-columns: 1.36fr 1fr; gap: clamp(28px, 5vw, 72px); padding: clamp(30px, 5vw, 60px) 0; align-items: start; }
+.art { position: relative; border-radius: 22px; overflow: hidden; background: #edb989; }
+.art svg { display: block; width: 100%; }
+.art span { position: absolute; top: 20px; left: 20px; background: #fff9eb; padding: 5px 13px; border-radius: 22px; font-size: 13px; font-weight: 600; }
+h1 { margin: 28px 0 12px; font-size: clamp(38px, 4.4vw, 59px); }
+.description { max-width: 48ch; color: var(--muted); line-height: 1.55; }
+.details { gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 550; margin-top: 18px; }
+.details li + li::before { content: "·"; color: #a83e23; margin-right: 10px; }
+.panel { padding: clamp(24px, 3vw, 40px); background: #fffefa; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 10px 32px #30231107; }
+.overline { color: #a44321; font-weight: 650; text-transform: uppercase; font-size: 12px; letter-spacing: .095em; }
+h2 { font-size: clamp(34px, 3.2vw, 44px); margin: 10px 0; }
+.zone, #status, #mine, footer { color: var(--muted); font-size: 14px; }
+#slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 28px 0 14px; }
+#slots button { display: grid; align-content: center; min-height: 80px; border-radius: 12px; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1px solid #94b1a5; }
+#slots button span { font-size: 13px; font-weight: 500; }
+#slots button.open { color: var(--green); background: #f3f8f1; }
+#slots button.open:hover, #slots button.owned { background: var(--green); border-color: var(--green); color: white; }
+button:disabled { cursor: default; }
+#slots button.taken { background: #f3f2ee; color: #686c69; border-color: #e4e4de; }
+#status { min-height: 3em; }
+#status[data-error=true] { color: #a1371b; }
+.reservations { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 24px; }
+h3 { font-size: 18px; letter-spacing: -.025em; margin-bottom: 8px; }
+#mine li { gap: 10px; line-height: 1.35; }
+#mine strong { font-size: 16px; color: var(--ink); }
+#mine button, #retry { margin-left: auto; min-height: 44px; color: #a1371b; text-decoration: underline; text-underline-offset: 3px; }
+footer { gap: 14px; padding: 22px 0 36px; border-top: 1px solid var(--line); align-items: baseline; }
+footer strong { flex-shrink: 0; color: var(--ink); }
+@media (max-width: 920px) {
+  main { grid-template-columns: 1.05fr 1fr; }
+  #slots { gap: 7px; }
+  .details { font-size: 13px; }
+}
+@media (max-width: 760px) {
+  body { max-width: 570px; }
+  main { display: flex; flex-direction: column; gap: 24px; padding: 22px 0 30px; }
+  .panel { width: 100%; padding: 22px; }
+  .brand { font-size: 24px; gap: 6px; }
+  .brand svg { width: 26px; }
+  header { padding: 14px 0; }
+  label { font-size: 13px; gap: 6px; }
+  select { padding-inline: 8px; }
+  h1 { margin: 18px 0 8px; }
+  .description { font-size: 15px; }
+  .details { margin-top: 12px; gap: 6px; }
+  .details li + li::before { margin-right: 6px; }
+  .art svg { aspect-ratio: 1.85; object-fit: cover; }
+  .art span { top: 12px; left: 12px; }
+  #slots { margin-top: 20px; }
+  #slots button { min-height: 68px; }
+  footer { display: grid; gap: 6px; font-size: 13px; }
+}
+@media (max-width: 380px) {
+  body { padding: 0 12px; }
+  .panel { padding: 16px; }
+  .details { font-size: 12px; }
+  #slots button { font-size: 17px; }
+}

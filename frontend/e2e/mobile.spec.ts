@@ -12,6 +12,48 @@ async function project(page: Page, id: string, name: string, files: [string, str
   return pid;
 }
 
+test("a saved HTML prototype plays through a complete path, goes Back and restarts without leaving the gallery", async ({ page }) => {
+  const c = await newCompany(page, { prefix: "Prototype", company: "Lake Club", template: /Just the head agent/ });
+  const steps = [
+    { screen: "screens/01-browse.html", action: "View details" },
+    { screen: "screens/02-detail.html", action: "Save" },
+    { screen: "screens/03-saved.html" },
+  ];
+  const headings = ["Browse walks", "Lake walk", "Lake walk saved"];
+  const documents: [string, string][] = steps.map(({ screen }, i) => [
+    screen, `<!doctype html><html><head><title>Lake Club</title><style>body{padding:32px}</style></head><body><h1>${headings[i]}</h1></body></html>`,
+  ]);
+  const pid = await project(page, c.id, "Lake Club", [["design/flow.json", JSON.stringify({ version: 1, steps })], ...documents]);
+  await page.goto(`/w/${c.slug}/projects/${pid}`);
+  await page.getByRole("button", { name: "Phone screens" }).click();
+  const play = page.getByRole("button", { name: "Play prototype", exact: true });
+  await play.click();
+  const dialog = page.getByRole("dialog", { name: "Mobile prototype", exact: true });
+  const control = (name: string) => dialog.getByRole("button", { name, exact: true });
+  const at = async (i: number) => {
+    await expect(dialog).toContainText(`${i + 1} / 3`);
+    await expect(dialog.locator("iframe")).toHaveAttribute("sandbox", "");
+    await expect(dialog.frameLocator("iframe").getByRole("heading", { name: headings[i], exact: true })).toBeVisible();
+  };
+  await at(0);
+  await expect(dialog).toContainText("Design preview only");
+  await expect(control("Back")).toBeDisabled();
+  await control("View details").click();
+  await at(1);
+  await control("Back").click();
+  await at(0);
+  await control("View details").click();
+  await control("Save").click();
+  await at(2);
+  await control("Back").click();
+  await at(1);
+  await control("Save").click();
+  await control("Restart").click();
+  await at(0);
+  await control("Close").click();
+  await expect(play).toBeVisible();
+});
+
 test("a project with app screens shows them in phone frames; a plain site doesn't offer them", async ({ page }) => {
   const c = await newCompany(page, { prefix: "Mobile", company: "Trail Club", template: /Just the head agent/ });
   const app = await project(page, c.id, "Trail app", [["screens/02-profile.html", screen("Profile")], ["screens/01-home.html", screen("Home")]]);
@@ -25,6 +67,7 @@ test("a project with app screens shows them in phone frames; a plain site doesn'
   await page.getByRole("button", { name: "Phone screens" }).click();
   const gallery = page.getByRole("dialog", { name: "Phone screens" });
   await expect(gallery.getByRole("figure")).toHaveCount(2);
+  await expect(gallery.getByRole("button", { name: "Play prototype" })).toHaveCount(0);
   // Centred, not stuck in the top-left corner.
   const box = (await gallery.boundingBox())!;
   expect(box.x).toBeGreaterThan(20);

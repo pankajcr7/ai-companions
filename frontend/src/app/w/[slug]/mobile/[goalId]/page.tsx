@@ -10,7 +10,7 @@ import { appName, CHANGES_PREFIX, isActive } from "@/lib/mobile";
 import type { GoalDTO } from "@/lib/goals";
 import type { TreeEntry } from "@/lib/projects";
 import { canEdit } from "@/lib/types";
-import { phoneScreens } from "@/lib/screens";
+import { phoneGallery } from "@/lib/mobile-flow";
 import { useWorkspace } from "@/lib/workspace";
 
 const BUSY = "Your team is busy with another goal. Try again when it finishes.";
@@ -62,9 +62,7 @@ export default function MobileAppDetail() {
     }
   }
 
-  const screens = phoneScreens(files.map((f) => f.path));
-  // Remount the gallery when any screen changes, so iframes reload (and get a fresh preview link).
-  const screensVersion = files.filter((f) => screens.some((x) => x.path === f.path)).map((f) => `${f.path}@${f.revision}`).join("|");
+  const gallery = phoneGallery(files);
   // Stable, so the goal card doesn't refetch on every render; only this app's newest goal updates the status.
   const onStatus = useCallback((g: GoalDTO) => {
     setCurrent((c) => (c && c.id === g.id && c.status !== g.status ? { ...c, status: g.status } : c));
@@ -77,7 +75,7 @@ export default function MobileAppDetail() {
       <h1 className="text-xl font-semibold">{appName(root.text)}</h1>
       {current && <GoalCard key={current.id} goalId={current.id} onStatus={onStatus} />}
       <section aria-label="Phone screens" className="rounded-[16px] border border-line bg-paper">
-        {root.projectId && screens.length ? <PhoneScreens key={screensVersion} base={wsPath(`/projects/${root.projectId}`)} screens={screens} /> : <p className="p-4 text-sm text-muted">Screens will appear here as the team draws them.</p>}
+        {root.projectId && gallery.screens.length ? <PhoneScreens base={wsPath(`/projects/${root.projectId}`)} {...gallery} /> : <p className="p-4 text-sm text-muted">Screens will appear here as the team draws them.</p>}
       </section>
       {editable && root.projectId && (
         <section aria-label="Ask for changes" className="flex flex-col gap-2">

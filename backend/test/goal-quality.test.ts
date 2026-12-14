@@ -1,4 +1,6 @@
-import { afterAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
+import * as website from "../src/goals/website-review.js";
+import { mockPair } from "./fixtures/website-review.js";
 import { prisma } from "../src/db.js";
 import { makeApp } from "./helpers.js";
 import { company, fakeLLM, fence, sleep, systemOf, userOf, waitFor } from "./goal-helpers.js";
@@ -6,6 +8,7 @@ import { company, fakeLLM, fence, sleep, systemOf, userOf, waitFor } from "./goa
 vi.setConfig({ testTimeout: 240_000 });
 const llm = await fakeLLM();
 const app = await makeApp();
+afterEach(() => { vi.restoreAllMocks(); });
 afterAll(async () => {
   await llm.close();
   await app.close();
@@ -29,6 +32,7 @@ const planOne = (co: Co, extra: object = {}) => fence({ ...extra, tasks: [{ agen
 test("Nova asks for a fix, the companion revises (and may rewrite files it created), then Nova approves", async () => {
   const co = await company(app, llm, "starter", { qualityChecks: true });
   let checks = 0;
+  vi.spyOn(website, "captureWebsite").mockImplementation(() => mockPair(checks > 0));
   llm.setScript((s, u) => {
     if (isPlan(s)) return planOne(co, { projectName: "Site" });
     if (s.includes("Pick the files")) return fence({ read: [] });
@@ -44,7 +48,7 @@ test("Nova asks for a fix, the companion revises (and may rewrite files it creat
   });
   const g = await run(co, { text: "Build a site with pricing", newProject: true });
   const done = await waitFor(g.get, (x) => x.status === "done" || x.status === "failed");
-  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Added pricing.", review: { rounds: 1, approved: true, fixes: [["Add the pricing section from the request."]] } });
+  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Added pricing.", review: { rounds: 1, approved: true, status: "verified", fixes: [["Add the pricing section from the request."]] } });
   const entry = await prisma.projectEntry.findFirstOrThrow({ where: { projectId: done.projectId, path: "index.html" } });
   expect(entry.revision).toBe(2);
   expect(done.edits.filter((e: { path: string }) => e.path === "index.html").map((e: { status: string }) => e.status)).toEqual(["applied", "applied"]);
@@ -67,23 +71,63 @@ test("after 2 revisions without approval the task is done and needs the owner's 
   const g = await run(co, { text: "Build a page" });
   const done = await waitFor(g.get, (x) => x.status === "done" || x.status === "failed");
   expect(revisions).toBe(2);
-  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Try 2.", review: { rounds: 2, approved: false } });
+  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Try 2.", verdict: "needs_eyes", review: { rounds: 2, approved: false, status: "needs_changes" } });
   expect(done.tasks[0].review.fixes).toHaveLength(3);
 });
 
-test("an unreadable review counts as approved; with checks off there is no review", async () => {
+test.each([
+  ["unreadable text", "I think it's fine?"],
+  ["rejection without fixes", fence({ approved: false, fixes: [] })],
+  ["approval with conflicting fixes", fence({ approved: true, fixes: ["Add pricing."] })],
+])("%s stays unverified after one JSON repair, even if the summary says it meets the goal", async (_label, reply) => {
   const co = await company(app, llm, "starter", { qualityChecks: true });
-  llm.setScript((s) => (isPlan(s) ? planOne(co) : isCheck(s) ? "I think it's fine?" : s.includes("Review each task result") ? fence({ summary: "ok", verdicts: [] }) : isTask(s) ? "Done." : "ok"));
+  let checks = 0;
+  llm.setScript((s) => {
+    if (isPlan(s)) return planOne(co);
+    if (isCheck(s)) {
+      checks++;
+      return reply;
+    }
+    if (s.includes("Review each task result")) return fence({ summary: "ok", verdicts: [{ position: 0, verdict: "meets" }] });
+    return isTask(s) ? "First draft." : "ok";
+  });
   const g = await run(co, { text: "Build a page" });
   const done = await waitFor(g.get, (x) => x.status === "done" || x.status === "failed");
-  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Done.", review: { rounds: 0, approved: true } });
+  expect(checks).toBe(2);
+  expect(done.tasks[0]).toMatchObject({
+    status: "done", result: "First draft.", verdict: "needs_eyes",
+    review: { rounds: 0, approved: false, status: "unverified", reason: "invalid_review", fixes: [] },
+  });
+});
 
+test("a valid second review reply can approve the original result without a companion revision", async () => {
+  const co = await company(app, llm, "starter", { qualityChecks: true });
+  let checks = 0;
+  llm.setScript((s) => {
+    if (isPlan(s)) return planOne(co);
+    if (isCheck(s)) return ++checks === 1 ? "Malformed" : fence({ approved: true, fixes: [] });
+    if (s.includes("Review each task result")) return fence({ summary: "ok", verdicts: [{ position: 0, verdict: "meets" }] });
+    return isTask(s) ? "Pricing: ₹99 a month." : "ok";
+  });
+  const g = await run(co, { text: "Write the page copy" });
+  const done = await waitFor(g.get, (x) => x.status === "done" || x.status === "failed");
+  expect(checks).toBe(2);
+  expect(done.tasks[0]).toMatchObject({
+    status: "done", result: "Pricing: ₹99 a month.", verdict: "meets",
+    review: { rounds: 0, approved: true, status: "verified", scope: "text", fixes: [] },
+  });
+});
+
+test("disabled checks are reported as unverified without calling the reviewer", async () => {
   const off = await company(app, llm);
   const before = llm.requests.filter((q) => isCheck(systemOf(q))).length;
   llm.setScript((s) => (isPlan(s) ? planOne(off) : s.includes("Review each task result") ? fence({ summary: "ok", verdicts: [] }) : isTask(s) ? "Done." : "ok"));
-  const g2 = await run(off, { text: "Build a page" });
-  const done2 = await waitFor(g2.get, (x) => x.status === "done" || x.status === "failed");
-  expect(done2.tasks[0].review).toBeNull();
+  const g = await run(off, { text: "Build a page" });
+  const done = await waitFor(g.get, (x) => x.status === "done" || x.status === "failed");
+  expect(done.tasks[0]).toMatchObject({
+    status: "done", result: "Done.", verdict: "needs_eyes",
+    review: { rounds: 0, approved: false, status: "unverified", reason: "disabled", fixes: [] },
+  });
   expect(llm.requests.filter((q) => isCheck(systemOf(q))).length).toBe(before);
 });
 

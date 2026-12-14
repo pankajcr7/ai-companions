@@ -12,6 +12,8 @@ import { summarizeProject } from "../goals/summary.js";
 import { audit, HttpError, perUser, requireMember } from "../http.js";
 import { Name, WsParams } from "./workspaces.js";
 import { projectCover } from "../files/overview.js";
+import { deliveryDTO, deliverySelection, goalManifest } from "../goals/deliverables.js";
+import { loadMobileFlow } from "../goals/mobile-flow.js";
 
 export async function projectRoutes(app: FastifyInstance) {
   app.get("/api/workspaces/:id/projects", async (req) => {
@@ -22,12 +24,12 @@ export async function projectRoutes(app: FastifyInstance) {
         where: { workspaceId: id }, orderBy: { updatedAt: "desc" },
         include: {
           entries: { where: { kind: "file" }, select: { path: true, revision: true }, orderBy: { path: "asc" } },
-          goals: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, text: true, status: true, tasks: { select: { agentId: true, status: true } }, _count: { select: { edits: { where: { status: "pending" } } } } } },
+          goals: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, text: true, status: true, tasks: { select: { agentId: true, status: true, ...deliverySelection } }, _count: { select: { edits: { where: { status: "pending" } } } } } },
         },
       });
       return { projects: rows.map((p) => {
         const g = p.goals[0];
-        return { ...projectDTO(p), overview: { cover: projectCover(p.entries), screens: p.entries.filter((e) => /^screens\/[^/]+\.html?$/i.test(e.path)).length, goal: g ? { id: g.id, text: g.text, status: g.status, done: g.tasks.filter((t) => t.status === "done").length, total: g.tasks.length, pendingEdits: g._count.edits, agentIds: [...new Set(g.tasks.map((t) => t.agentId))] } : null } };
+        return { ...projectDTO(p), overview: { cover: projectCover(p.entries), screens: p.entries.filter((e) => /^screens\/[^/]+\.html?$/i.test(e.path)).length, goal: g ? { id: g.id, text: g.text, status: g.status, ...deliveryDTO(goalManifest(g)), done: g.tasks.filter((t) => t.status === "done").length, total: g.tasks.length, pendingEdits: g._count.edits, agentIds: [...new Set(g.tasks.map((t) => t.agentId))] } : null } };
       }) };
     }
     const rows = await prisma.project.findMany({ where: { workspaceId: id }, orderBy: { updatedAt: "desc" } });
@@ -80,6 +82,14 @@ export async function projectRoutes(app: FastifyInstance) {
       ? { text: project.summary, summarizedAt: project.summarizedAt, stale: project.summaryRevisionKey !== revisionKey(entries) }
       : null;
     return { project: projectDTO(project), entries: entries.map(entryDTO), summary };
+  });
+
+  app.get("/api/workspaces/:id/projects/:pid/mobile-flow", async (req, reply) => {
+    const { id, pid } = ProjectParams.parse(req.params);
+    const { user } = await requireMember(req, id);
+    const project = await loadProject(id, pid, user.id);
+    reply.header("Cache-Control", "private, no-store").header("X-Content-Type-Options", "nosniff");
+    return loadMobileFlow(project);
   });
 
   app.get("/api/workspaces/:id/projects/:pid/download", async (req, reply) => {

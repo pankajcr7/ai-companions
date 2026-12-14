@@ -38,7 +38,7 @@ async function project(co: Awaited<ReturnType<typeof company>>, files: [string, 
   return (await app.inject({ method: "POST", url: `/api/workspaces/${co.id}/projects/upload`, payload: body.payload, headers: { ...body.headers, cookie: co.cookie, origin: ORIGIN } })).json().projectId as string;
 }
 
-test("tasks run in dependency order, see earlier results, and Nova reviews them", async () => {
+test("dependent tasks see earlier results, but the summary cannot approve tasks with checks off", async () => {
   const co = await company(app, llm);
   const [a, b] = co.others;
   const g = await run(co, (s, u) => (isPlan(s) ? plan([{ agentId: a.id, title: "first" }, { agentId: b.id, title: "second", dependsOn: [0] }]) : isReview(s) ? review(2) : isTask(s) ? `RESULT for ${u.includes("YOUR TASK:\nfirst") ? "first" : "second"}` : "?"));
@@ -46,7 +46,7 @@ test("tasks run in dependency order, see earlier results, and Nova reviews them"
   expect(final.status).toBe("done");
   expect(final.summary).toBe("All good.");
   expect(final.tasks.map((t: { status: string; result: string; verdict: string }) => [t.status, t.result, t.verdict])).toEqual([
-    ["done", "RESULT for first", "meets"],
+    ["done", "RESULT for first", "needs_eyes"],
     ["done", "RESULT for second", "needs_eyes"],
   ]);
   const second = llm.requests.filter((q) => isTask(systemOf(q))).find((q) => userOf(q).includes("YOUR TASK:\nsecond"))!;

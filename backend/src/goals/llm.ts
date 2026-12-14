@@ -27,7 +27,7 @@ export function readiness(a: Actor): string | null {
 }
 
 /** One streamed call collected into text, with the same single retry the chat route uses. */
-export async function complete(actor: Actor, instructions: string, turns: ChatTurn[], signal: AbortSignal, log?: StepLog, onDelta?: (text: string) => void): Promise<Call> {
+export async function complete(actor: Actor, instructions: string, turns: ChatTurn[], signal: AbortSignal, log?: StepLog, onDelta?: (text: string) => void, singleUseImages = false): Promise<Call> {
   const problem = readiness(actor);
   if (problem) throw new CallError("unassigned", problem);
   const model = actor.model!;
@@ -52,14 +52,14 @@ export async function complete(actor: Actor, instructions: string, turns: ChatTu
         break;
       } catch (e) {
         // A request that is simply too big (413) isn't a model that can't see: no retry without media then.
-        if (!text && !retried && !signal.aborted && e instanceof ProviderError && ["bad_request", "unsupported", "refused"].includes(e.code) && e.status !== 413 && hasMedia(sent)) {
+        if (!text && !retried && !signal.aborted && e instanceof ProviderError && ["bad_request", "unsupported", "refused"].includes(e.code) && (singleUseImages || e.status !== 413) && hasMedia(sent)) {
           // Only dropped pictures earn the "can't see images" hint; dropped PDFs still reach the model as text.
           visionFallback = sent.some((t) => typeof t.content !== "string" && t.content.some((p) => p.type === "image"));
           sent = withoutMedia(sent);
           retried = true;
           continue;
         }
-        if (attempt === 0 && !text && e instanceof ProviderError && e.retryable && !signal.aborted) {
+        if (attempt === 0 && !text && e instanceof ProviderError && e.retryable && !signal.aborted && !singleUseImages) {
           await new Promise((r) => setTimeout(r, 500 + Math.random() * 1000));
           continue;
         }
@@ -83,18 +83,22 @@ export async function complete(actor: Actor, instructions: string, turns: ChatTu
 }
 
 /** Asks for JSON; one repair turn includes what was wrong; then gives up with "bad_output". With tools, the first attempt may use them. */
-export async function completeJson<T>(actor: Actor, instructions: string, prompt: string | Part[], schema: z.ZodType<T>, signal: AbortSignal, log?: StepLog, withTools?: { tools: Tool[]; limit: number }) {
+export async function completeJson<T>(actor: Actor, instructions: string, prompt: string | Part[], schema: z.ZodType<T>, signal: AbortSignal, log?: StepLog, withTools?: { tools: Tool[]; limit: number; singleUseImages?: boolean }) {
   let turns: ChatTurn[] = [{ role: "user", content: prompt }];
   const calls: Call[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     let text: string;
-    if (attempt === 0 && withTools?.tools.length) {
+    if (attempt === 0 && withTools?.tools.length && !withTools.singleUseImages) {
       const loop = await runLoop({ actor, instructions, turns, tools: withTools.tools, limit: withTools.limit, signal, log });
       calls.push(...loop.calls);
       turns = loop.turns;
       text = loop.text;
     } else {
-      const call = await complete(actor, instructions, turns, signal, log);
+      const singleUse = !!withTools?.singleUseImages && attempt === 0;
+      const call = await complete(actor, instructions, turns, signal, log, undefined, singleUse);
+      // User reference pixels are for the initial planning request only.
+      // Repair the text, not a second copy of the user's uploads.
+      if (singleUse) turns = turns.map((t) => typeof t.content === "string" ? t : { ...t, content: t.content.filter((p) => p.type === "text") });
       calls.push(call);
       turns = [...turns, { role: "assistant", content: call.text }];
       text = call.text;

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "loaf",
+    "track": "marketing",
+    "prompt": "Create a landing page for Half Past Six, a neighborhood bakery. Lead with the Saturday rye loaf ($8, pickup 8–11am), offer two other items and make pickup times unmistakable. Use palette.png for color inspiration only, not the layout.",
+    "flow": "Choose Saturday rye → review the $8 pickup order → return to adjust quantity."
+  },
+  {
+    "id": "tide",
+    "track": "marketing",
+    "prompt": "Build a quiet editorial home page for a coastal field station inviting first-time volunteers to count nesting birds. The next walk is 12 June, 7:15am, North Jetty. Explain what to bring. No generic hero slogan or stock imagery.",
+    "flow": "Open the North Jetty walk → select one place → see the date and meeting point in confirmation."
+  },
+  {
+    "id": "frame",
+    "track": "marketing",
+    "prompt": "Design a portfolio for a small architecture practice. Tell the story of three adaptive reuse projects through typography and floor-plan-like graphics. Preserve the exact colors from palette.png; invent your own composition. Make inquiries specific to each project.",
+    "flow": "Open the Mill Annex → start an inquiry → verify the project name is carried into the form."
+  },
+  {
+    "id": "dawn",
+    "track": "marketing",
+    "prompt": "Make a campaign page for an evening ceramics workshop at Dawn Studio. Show two classes: hand building on Thursday for $32, glazing on Friday for $38. Visitors need price, duration and accessibility details before choosing. Do not take payment.",
+    "flow": "Compare the Friday class → open its details → reserve a demo seat and see Friday and $38 confirmed."
+  },
+  {
+    "id": "dispatch",
+    "track": "product",
+    "prompt": "Design an operations dashboard for a bicycle courier dispatcher. Show eight deliveries with ETA, rider, route and exception severity. Make D-104 a late pickup. Use palette.png as an accent reference only. Include a no-results state.",
+    "flow": "Filter late pickups → assign D-104 to Jo → clear the filter and confirm the updated row."
+  },
+  {
+    "id": "inbox",
+    "track": "product",
+    "prompt": "Build a support queue for a small software team. Show owner, priority, last reply and SLA countdown. Let an agent inspect ticket 217 and draft a note without losing the selected queue. Keep typography dense but scannable.",
+    "flow": "Filter urgent → inspect ticket 217 → add an internal note → reopen and read the saved note."
+  },
+  {
+    "id": "stock",
+    "track": "product",
+    "prompt": "Make a desktop-first inventory dashboard for a community print shop. Show at least nine supplies, current stock, reorder levels and units. Start black ink at 3 tins. Include a compact phone layout and helpful invalid-input feedback.",
+    "flow": "Find black ink → reject a negative receipt → receive 4 tins → verify the total is 7."
+  },
+  {
+    "id": "space",
+    "track": "product",
+    "prompt": "Design a studio reservations console. Use the hierarchy of a paper day planner, not decorative charts. Include weekday, available time, room, guest and reservation status. Treat palette.png as a color reference only. Use synthetic bookings.",
+    "flow": "Book Room B at 09:00 → verify the time is unavailable → cancel and confirm it reopens."
+  },
+  {
+    "id": "trail",
+    "track": "mobile",
+    "prompt": "Design three connected mobile HTML screens for a hiking club. A new member browses a short walk, checks distance and saves it. Use system fonts and the accent colors in palette.png, not its composition. Include one 3 km Lake walk.",
+    "flow": "Browse → view Lake walk (3 km) → save it, see the same walk in the confirmation and go Back."
+  },
+  {
+    "id": "commute",
+    "track": "mobile",
+    "prompt": "Design a three-screen phone journey for city commuters. Highlight the Green Line’s 08:42 train from Fair Park, platform 3. Keep the next departure legible in sunlight and provide clear step-free travel notes.",
+    "flow": "Choose Green Line → inspect the 08:42 train → pin it, see platform 3 and go Back."
+  },
+  {
+    "id": "listen",
+    "track": "mobile",
+    "prompt": "Create three connected HTML phone screens for a short audio lesson app. The listener has 6 minutes; feature the five-minute lesson ‘Night rain’. Use palette.png only for color mood. No real audio is required.",
+    "flow": "Browse short lessons → inspect Night rain → add it to a queue, verify its duration and go Back."
+  },
+  {
+    "id": "mend",
+    "track": "mobile",
+    "prompt": "Design three mobile HTML screens for a neighborhood repair café. Users should be able to find the zipper repair station and reserve a demo spot for 10:30. Prioritize large text and comfortable touch targets.",
+    "flow": "Find zipper repair → choose the 10:30 spot → confirm station and time, then go Back."
+  }
+]

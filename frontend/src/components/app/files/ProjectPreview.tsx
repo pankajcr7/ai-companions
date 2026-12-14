@@ -9,7 +9,7 @@ import type { TreeEntry } from "@/lib/projects";
 import { outputKind } from "@/lib/studio";
 import { useWorkspace } from "@/lib/workspace";
 import { RichText } from "../chat/RichText";
-import { phoneScreens } from "@/lib/screens";
+import { phoneGallery } from "@/lib/mobile-flow";
 import { PhoneScreens } from "./PhoneScreens";
 import { PreviewFailure, PreviewLoading, PreviewStudio } from "./PreviewStudio";
 
@@ -35,7 +35,7 @@ export function ProjectPreview({ selection, version = "", onClose, onRequestChan
   const primary = entries?.find((e) => /(^|\/)index\.html?$/i.test(e.path)) ?? entries?.find((e) => /\.(html?|md|png|webp|jpe?g|txt)$/i.test(e.path)) ?? entries?.[0];
   // The chat's Preview button always passes a file (the project's cover), so a project with screens opens on them until a file is picked.
   const SCREENS = "__screens__";
-  const screens = phoneScreens((entries ?? []).map((e) => e.path));
+  const { screens, flowRevision } = phoneGallery(entries ?? []);
   const showScreens = screens.length > 0 && (!userPicked || picked === SCREENS);
   // A React or Next.js app opens as the live app until a single file is picked.
   const isApp = isAppProject((entries ?? []).map((e) => e.path));
@@ -49,7 +49,8 @@ export function ProjectPreview({ selection, version = "", onClose, onRequestChan
     setExpanded(false);
     onRequestChanges?.(about);
   }
-  const website = !error && (kind === "website" || kind === "app") ? { base, path, revision } : undefined;
+  const staticScreen = flowRevision !== undefined && screens.some((s) => s.path === filePath);
+  const website = !error && !staticScreen && (kind === "website" || kind === "app") ? { base, path, revision } : undefined;
   const download = filePath ? `${base}/download?path=${encodeURIComponent(filePath)}` : `${base}/download.zip`;
   return (
     <PreviewStudio
@@ -84,7 +85,7 @@ export function ProjectPreview({ selection, version = "", onClose, onRequestChan
     >
       {error ? <PreviewFailure message={error} retry={reload} />
         : !entries ? <PreviewLoading />
-        : showScreens ? <PhoneScreens key={revision} base={base} screens={screens} onAsk={onRequestChanges ? ask : undefined} />
+        : showScreens || staticScreen ? <PhoneScreens key={revision} base={base} screens={screens} flowRevision={flowRevision} selectedPath={filePath} onAsk={onRequestChanges ? ask : undefined} />
         : filePath ? <PreviewContent key={`${base}:${filePath}:${revision}`} base={base} path={filePath} retry={reload} />
         : <div className="pv-state">
           <FileText size={32} aria-hidden="true" /><h3>No files yet</h3><p>Files will appear here when your team saves them.</p>

@@ -49,7 +49,7 @@ function cleanPath(raw: string): string {
 const folder = (raw: string | undefined) => (raw ? cleanPath(raw.replace(/\/+$/, "")) : "");
 const under = (e: Entry, dir: string) => !dir || e.pathLower.startsWith(`${dir.toLowerCase()}/`);
 
-export function projectTools(project: Project, o: { write: ((w: Write) => Promise<string>) | null; read: Map<string, Loaded> }): Tool[] {
+export function projectTools(project: Project, o: { write: ((w: Write) => Promise<string>) | null; read: Map<string, Loaded>; allowImage?: (bytes: Buffer) => boolean }): Tool[] {
   let cache: Promise<Entry[]> | null = null;
   const entries = () => (cache ??= listEntries(project));
   const fileAt = async (raw: string) => {
@@ -94,6 +94,7 @@ export function projectTools(project: Project, o: { write: ((w: Write) => Promis
           if (type?.kind === "video") return lookAtVideo(data, e.path, signal);
           if (type?.kind === "image") {
             if (!imageFits(e.size)) return `${e.path} is an image too large to show (${(e.size / 1024 / 1024).toFixed(1)} MB).`;
+            if (o.allowImage && !o.allowImage(data)) return "Image preview not authorized for this step. Use the design brief, not guessed details.";
             return { text: `${e.path} (image, ${Math.ceil(e.size / 1024)} KB)`, images: [{ mime: type.mime, data: data.toString("base64") }] };
           }
           const doc = type && (type.kind === "pdf" || type.kind === "office") ? await documentText(e.blobHash, type.kind, type.mime, data) : null;

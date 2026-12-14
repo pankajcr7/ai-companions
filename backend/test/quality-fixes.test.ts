@@ -1,4 +1,6 @@
-import { afterAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
+import * as website from "../src/goals/website-review.js";
+import { mockPair } from "./fixtures/website-review.js";
 import { prisma } from "../src/db.js";
 import { planInstructions } from "../src/goals/prompts.js";
 import { projectTools } from "../src/harness/tools.js";
@@ -10,6 +12,7 @@ import { company, fakeLLM, fence, systemOf, userOf, waitFor } from "./goal-helpe
 vi.setConfig({ testTimeout: 240_000 });
 const llm = await fakeLLM();
 const app = await makeApp();
+afterEach(() => { vi.restoreAllMocks(); });
 afterAll(async () => {
   await llm.close();
   await app.close();
@@ -29,18 +32,41 @@ async function run(co: Co, body: object) {
   return waitFor(get, (g) => g.status === "done" || g.status === "failed");
 }
 
-test("a review call that fails (rate limit, server error) is skipped: the finished task stays done with its result", async () => {
+test.each([
+  { when: "before approval", afterRevision: false },
+  { when: "after a revision", afterRevision: true },
+])("a review outage $when leaves the latest result unverified, even if the summary approves", async ({ afterRevision }) => {
   const co = await company(app, llm, "starter", { qualityChecks: true });
-  llm.setScript((s) => (isPlan(s) ? planOne(co) : isCheck(s) ? { status: 500, message: "overloaded" } : isSummary(s) ? fence({ summary: "ok", verdicts: [] }) : isTask(s) ? "Done." : "ok"));
+  let checks = 0;
+  llm.setScript((s, u) => {
+    if (isPlan(s)) return planOne(co);
+    if (isCheck(s)) {
+      if (++checks === 1 && afterRevision) return fence({ approved: false, fixes: ["Add pricing."] });
+      return { status: 500, message: "overloaded" };
+    }
+    if (isSummary(s)) return fence({ summary: "ok", verdicts: [{ position: 0, verdict: "meets" }] });
+    if (isTask(s)) return u.startsWith("NOVA'S REVIEW") ? "Pricing added." : "First draft.";
+    return "ok";
+  });
   const done = await run(co, { text: "Build a page" });
-  expect(done.tasks[0]).toMatchObject({ status: "done", result: "Done.", review: null });
+  expect(checks).toBeGreaterThan(afterRevision ? 1 : 0);
+  expect(done.tasks[0]).toMatchObject({
+    status: "done", result: afterRevision ? "Pricing added." : "First draft.", verdict: "needs_eyes",
+    review: {
+      status: "unverified", approved: false, reason: "unavailable",
+      rounds: afterRevision ? 1 : 0, fixes: afterRevision ? [["Add pricing."]] : [],
+    },
+  });
 });
 
 test("Nova's summary never turns a 'needs your eyes' from the review into 'meets'", async () => {
   const co = await company(app, llm, "starter", { qualityChecks: true });
   llm.setScript((s, u) => (isPlan(s) ? planOne(co) : isCheck(s) ? fence({ approved: false, fixes: ["Still missing pricing."] }) : isSummary(s) ? fence({ summary: "ok", verdicts: [{ position: 0, verdict: "meets", note: "fine" }] }) : isTask(s) ? (u.startsWith("NOVA'S REVIEW") ? "Tried." : "First.") : "ok"));
   const done = await run(co, { text: "Build a page" });
-  expect(done.tasks[0]).toMatchObject({ verdict: "needs_eyes", verdictNote: "Nova asked for more changes after 2 rounds." });
+  expect(done.tasks[0]).toMatchObject({
+    verdict: "needs_eyes", verdictNote: "Nova asked for more changes after 2 rounds.",
+    review: { status: "needs_changes", approved: false, rounds: 2 },
+  });
 });
 
 test("a revision that rewrites a file replaces the earlier version: one suggestion per file, and Nova reviews the latest", async () => {
@@ -48,6 +74,7 @@ test("a revision that rewrites a file replaces the earlier version: one suggesti
   const pid = (await co.req("POST", `/api/workspaces/${co.id}/projects`, { name: "Shop" })).json().id as string;
   await co.req("PUT", `/api/workspaces/${co.id}/projects/${pid}/files`, { path: "index.html", content: "<h1>Old</h1>", baseRevision: 0 });
   let checks = 0;
+  vi.spyOn(website, "captureWebsite").mockImplementation(() => mockPair(checks > 0));
   const before = llm.requests.length;
   llm.setScript((s, u) => {
     if (isPlan(s)) return planOne(co);

@@ -5,7 +5,8 @@ import { GoalCompletion } from "./GoalCompletion";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ListChecks } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
-import { isActive, STATUS_LABEL, type DraftTask, type GoalDTO } from "@/lib/goals";
+import { isActive, planBody, STATUS_LABEL, type DraftTask, type GoalDTO } from "@/lib/goals";
+import { GoalOutputs } from "./GoalOutputs";
 import { canEdit } from "@/lib/types";
 import { goalAsMarkdown } from "@/lib/rich";
 import type { HireSuggestion } from "@/lib/suggest";
@@ -58,7 +59,7 @@ export function GoalPanel({ goalId, onClose, onWorking, onOpenGoal, onHire }: { 
   }
   const start = (tasks: DraftTask[], projectName?: string, brief?: string | null) =>
     act(async () => {
-      await api(`${path}/plan`, { method: "PUT", body: { tasks, projectName, brief } });
+      await api(`${path}/plan`, { method: "PUT", body: planBody(goal, tasks, projectName, brief) });
       await api(`${path}/start`, { method: "POST" });
     });
   const cancel = () => act(() => api(`${path}/cancel`, { method: "POST" }));
@@ -85,6 +86,7 @@ export function GoalPanel({ goalId, onClose, onWorking, onOpenGoal, onHire }: { 
         </div>}
       </header>
       {goal && <GoalCompletion status={goal.status} />}
+      {goal && <GoalOutputs goal={goal} />}
       {error && <p role="alert" className="mt-3 text-sm text-[#b42318]">{error}</p>}
       {goal?.error && <p className="mt-3 rounded-[10px] bg-[#fde8e6] px-3 py-2 text-sm text-[#7a1b12]">{goal.error}</p>}
       {goal?.status === "planning" && <p className="gw-planning">Your team lead is putting together a plan you can review before work starts.</p>}

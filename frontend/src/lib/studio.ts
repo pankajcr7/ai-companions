@@ -1,9 +1,9 @@
-import type { GoalStatus } from "./goals.ts";
+import type { GoalOutputsDTO, GoalStatus } from "./goals.ts";
 
 export type OutputKind = "website" | "image" | "document" | "code" | "file";
 export type ProjectOverview = {
   cover: { path: string; revision: number; kind: OutputKind } | null;
-  goal: { id: string; text: string; status: GoalStatus; done: number; total: number; pendingEdits: number; agentIds: string[] } | null;
+  goal: (GoalOutputsDTO & { id: string; text: string; status: GoalStatus; done: number; total: number; pendingEdits: number; agentIds: string[] }) | null;
 };
 
 export function outputKind(path: string): OutputKind {

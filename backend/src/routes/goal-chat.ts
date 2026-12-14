@@ -7,6 +7,7 @@ import type { GoalMessage } from "../generated/prisma/client.js";
 import { readiness } from "../goals/llm.js";
 import { goalContext, loadHead, loadRoster } from "../goals/load.js";
 import { goalChatContext, goalChatInstructions } from "../goals/prompts.js";
+import { reviewFields } from "../goals/review-state.js";
 import { attachmentTools, projectTools, webTools } from "../harness/tools.js";
 import { historyTurns } from "../attachments/parts.js";
 import { attachmentDTO, madeImages, ownAttachments } from "../attachments/service.js";
@@ -87,7 +88,7 @@ export async function goalChatRoutes(app: FastifyInstance) {
     const rows = [...history.reverse().map((m) => ({ role: m.role, content: m.content, attachments: chatFiles.filter((f) => f.goalMessageId === m.id) })), { role: "user" as const, content: message, attachments: atts }];
     const turns = trimTurns(await historyTurns(rows, conn.kind), 24_000);
     const ctx = await goalContext(goal.project);
-    const tasks = goal.tasks.map((t) => ({ position: t.position, title: t.title, agentName: t.agent.name, status: t.status, verdict: t.verdict, result: t.result, error: t.error }));
+    const tasks = goal.tasks.map((t) => ({ position: t.position, title: t.title, agentName: t.agent.name, status: t.status, verdict: reviewFields(t).verdict, result: t.result, error: t.error }));
     const instructions = `${goalChatInstructions(goal.workspace.name, await loadRoster(id))}\n\n${goalChatContext(goal, tasks, goal.edits, ctx)}`;
 
     await streamReply(req, reply, watch, {

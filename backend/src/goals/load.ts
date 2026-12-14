@@ -10,10 +10,10 @@ export const loadHead = (workspaceId: string) => prisma.agent.findFirst({ where:
 
 export const loadText = async (hash: string) => (await getBlob(hash)).toString("utf8");
 
-export type GoalContext = { shared: string; sharedRevisions: Record<string, number>; summary: string | null; map: string | null; entries: ProjectFile[] | null };
+export type GoalContext = { brief?: string; shared: string; sharedRevisions: Record<string, number>; summary: string | null; map: string | null; entries: ProjectFile[] | null };
 
 /** Everything a prompt needs from the linked project: brief/brand, a fresh summary, and the file map. */
-export async function goalContext(project: Project | null): Promise<GoalContext> {
+export async function goalContext(project: Project | null, currentBrief?: string | null): Promise<GoalContext> {
   if (!project) return { shared: "", sharedRevisions: {}, summary: null, map: null, entries: null };
   const rows = await listEntries(project);
   const entries: ProjectFile[] = rows.map((r) => ({ path: r.path, kind: r.kind, size: r.size, isText: r.isText, revision: r.revision, blobHash: r.blobHash }));
@@ -25,7 +25,10 @@ export async function goalContext(project: Project | null): Promise<GoalContext>
     sharedRevisions[r.path] = r.revision;
   }
   const fresh = project.summary && project.summaryRevisionKey === revisionKey(rows) ? project.summary : null;
-  return { shared: sharedContext(parts), sharedRevisions, summary: fresh, map: projectMap(entries), entries };
+  // An existing .company/brief.md might still be awaiting owner approval to
+  // replace it. Use the approved plan now, retaining the actual file revision.
+  if (currentBrief) parts.brief = currentBrief;
+  return { shared: sharedContext(parts), brief: parts.brief?.slice(0, 4000), sharedRevisions, summary: fresh, map: projectMap(entries), entries };
 }
 
 export const stepLog =

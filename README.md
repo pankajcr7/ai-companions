@@ -5,6 +5,12 @@ A virtual company of AI companions working in a live office.
 - `frontend/` Next.js 16 (port 3000). Proxies `/api/*` to the backend.
 - `backend/` Fastify + Better Auth + Prisma 7 on Neon Postgres (port 4000).
 
+## Try the standalone booking starter
+
+From this repository's root, run `node starters/booking/server.mjs` using Node 22.13+ with built-in SQLite. Open the printed loopback address. Choose a time as Alex, switch to Sam to see the slot taken, then switch back to Alex and cancel. **Ctrl+C** stops the server and deletes its temporary database.
+
+No install, account or environment file is needed. These are simulated guests, not authenticated users. This is a [local reference app with its own browser and database checks](starters/booking/README.md), not a Studio feature or proof that generated apps work.
+
 ## Setup
 
 1. Create a free Neon project and a second database named `test` in it.

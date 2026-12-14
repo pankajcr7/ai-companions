@@ -186,7 +186,7 @@ export async function pageScreenshot(url: string, signal: AbortSignal): Promise<
 }
 
 /** A screenshot and the Markdown of a public page, both from Jina Reader, which renders the page in its own browser. */
-export async function lookAtWebsite(url: string, signal: AbortSignal): Promise<ToolOutput> {
+export async function lookAtWebsite(url: string, signal: AbortSignal, mode: "tool" | "reference" = "tool"): Promise<ToolOutput> {
   try {
     checkBaseUrl(url);
   } catch {
@@ -202,7 +202,8 @@ export async function lookAtWebsite(url: string, signal: AbortSignal): Promise<T
   ]);
   if (text.status === "rejected" && shot.status === "rejected") throw text.reason;
   const title = clip((text.status === "fulfilled" && text.value.title) || (shot.status === "fulfilled" && shot.value.title) || "(no title)");
-  const lines = [`Website: ${title} — ${url}`, shot.status === "fulfilled" ? "Screenshot: top of the page." : "No screenshot this time."];
+  const lines = [`Website: ${title} — ${url}`];
+  if (mode === "tool") lines.push(shot.status === "fulfilled" ? "Screenshot: top of the page." : "No screenshot this time.");
   if (text.status === "fulfilled") {
     const md = text.value.markdown;
     const sections = sectionsOf(md);
@@ -212,7 +213,10 @@ export async function lookAtWebsite(url: string, signal: AbortSignal): Promise<T
     lines.push("Couldn't read the page text.");
   }
   return {
-    text: `${untrusted(lines.join("\n"))}\n${rebuild("the idea and layout")}${shot.status === "fulfilled" ? `\n${SHOT_WARNING}` : ""}`,
+    // A goal supplies its own explicit role and may omit pixels for a
+    // text-only companion. Do not inject the interactive tool's rebuild advice.
+    text: mode === "reference" ? untrusted(lines.join("\n"))
+      : `${untrusted(lines.join("\n"))}\n${rebuild("the idea and layout")}${shot.status === "fulfilled" ? `\n${SHOT_WARNING}` : ""}`,
     images: shot.status === "fulfilled" ? [shot.value.image] : [],
   };
 }
@@ -228,7 +232,7 @@ export function lookForGoal(goalId: string, url: string, signal: AbortSignal): P
   const key = `${goalId} ${url}`;
   const hit = goalLooks.get(key);
   if (hit) return hit.out;
-  const out = lookAtWebsite(url, signal);
+  const out = lookAtWebsite(url, signal, "reference");
   goalLooks.set(key, { at: now, out });
   // A failed look isn't kept: the next task tries again.
   out.catch(() => goalLooks.delete(key));

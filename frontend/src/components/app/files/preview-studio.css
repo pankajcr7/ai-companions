@@ -158,6 +158,24 @@
 .pv-stage:has(+.pv-actions) .pv-gallery-download { display:none; }
 .pv-screen-focus .pv-phone { margin:4px 16px 18px; }
 .pv-screen-focus { width:min-content; }
+/* The phone image is inert. Controls stay full-sized outside the scaling surface. */
+.pv-gallery .pv-play { min-height:44px; padding-inline:20px; border-radius:999px; }
+.pv-prototype[open] {
+  display:grid; grid-template-rows:auto auto minmax(140px,1fr) auto;
+  width:min(440px,calc(100vw - 20px)); height:min(1056px,calc(100dvh - 24px));
+}
+.pv-prototype > header { padding-block:8px 4px; }
+.pv-prototype > header span { flex:none; white-space:nowrap; }
+.pv-prototype > p { margin:0; padding:0 16px 12px; color:var(--muted); font-size:13px; line-height:1.4; }
+.pv-prototype-stage {
+  display:grid; place-items:center; min-width:0; overflow:hidden; padding:14px;
+  background:var(--workspace-soft,var(--bg)); border-block:1px solid var(--line);
+}
+.pv-prototype footer { display:flex; gap:12px; padding:12px 16px; }
+.pv-prototype button { min-height:44px; min-width:44px; }
+.pv-prototype footer .studio-primary { flex:1; overflow-wrap:anywhere; }
+.pv-prototype footer svg { flex:none; }
+.pv-prototype footer button:disabled { opacity:.4; }
 @container preview (min-width:410px) and (max-width:455px) {
   .pv-actions:has(.studio-primary) a:first-child { width:auto; padding-inline:10px; }
   .pv-actions:has(.studio-primary) a:first-child span { display:inline; }

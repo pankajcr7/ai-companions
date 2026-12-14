@@ -6,7 +6,7 @@ import { AttachmentList } from "../chat/AttachmentList";
 import { useId, useState } from "react";
 import { CaretDown, FileCode, ThumbsDown, ThumbsUp } from "@phosphor-icons/react";
 import { api } from "@/lib/api";
-import { RATING_REASONS, type EditDTO, type TaskDTO } from "@/lib/goals";
+import { DELIVERABLE_LABEL, RATING_REASONS, type EditDTO, type TaskDTO } from "@/lib/goals";
 import { useWorkspace } from "@/lib/workspace";
 import { CompanionAvatar } from "../CompanionAvatar";
 import { CopyButton } from "../chat/CopyButton";
@@ -49,6 +49,7 @@ export function TaskCard({ task, edits, goalPath, editable, onChanged }: { task:
           <p>{task.title}</p>
           <small>
             {task.agentName} · {LABEL[task.status]}
+            {task.deliverableKind && ` · ${DELIVERABLE_LABEL[task.deliverableKind]}`}
             {task.verdict ? (task.verdict === "meets" ? " · Meets criteria" : " · Needs your eyes") : ""}
           </small>
           <ReviewLine review={task.review} />

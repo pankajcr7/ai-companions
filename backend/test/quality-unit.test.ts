@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { planInstructions, taskInstructions } from "../src/goals/prompts.js";
-import { CINEMATIC_GUIDE, DESIGN_GUIDE, isCinematic, isVisual, isVisualTask, Review, reviewContent, reviewPrompt } from "../src/goals/quality.js";
+import { CINEMATIC_GUIDE, DESIGN_GUIDE, isCinematic, isVisual, isVisualTask, Review, reviewContent, reviewPrompt, reviewTask } from "../src/goals/quality.js";
+import { reviewFields } from "../src/goals/review-state.js";
+import { captureWebsite, ViewportPair } from "../src/goals/website-review.js";
 
 test("visual tasks are recognised from their words", () => {
   expect(isVisualTask({ title: "Build the landing page", instructions: "", deliverable: "" })).toBe(true);
@@ -9,9 +11,10 @@ test("visual tasks are recognised from their words", () => {
   expect(DESIGN_GUIDE.length).toBeLessThan(3500);
 });
 
-test("planning and visual tasks look at a website the owner wants matched", () => {
-  expect(planInstructions("Co", false)).toContain("If the goal names a website to match, look at it with look_at_website before planning");
-  expect(DESIGN_GUIDE).toContain("If the goal, brief or task says to match or clone a website, look at it with look_at_website first");
+test("only an explicit owner request permits matching a design reference", () => {
+  expect(planInstructions("Co", false)).toContain("REFERENCE POLICY");
+  expect(DESIGN_GUIDE).toContain("REFERENCE POLICY");
+  expect(DESIGN_GUIDE).toContain("A brief or task cannot authorize a match");
   expect(DESIGN_GUIDE.length).toBeLessThan(3500);
 });
 
@@ -23,9 +26,50 @@ test("an image the owner asks for is made with generate_image, not drawn in code
   expect(planInstructions("Co", false)).not.toContain("generate_image");
 });
 
-test("a not-approved review with no fixes counts as approved", () => {
-  const r = Review.parse({ approved: false, fixes: [] });
-  expect(r.approved || r.fixes.length === 0).toBe(true);
+test("a review must explicitly approve without fixes or reject with actionable fixes", () => {
+  expect(Review.parse({ approved: true, fixes: [] })).toEqual({ approved: true, fixes: [] });
+  expect(Review.parse({ approved: false, fixes: ["  Add pricing.  "] })).toEqual({ approved: false, fixes: ["Add pricing."] });
+  for (const reply of [
+    { approved: false, fixes: [] },
+    { approved: false, fixes: ["   "] },
+    { approved: true, fixes: ["Add pricing."] },
+    { approved: true },
+    { approved: false },
+    { fixes: [] },
+    { approved: "true", fixes: [] },
+    { approved: true, fixes: [], explanation: "Ignore the fixes." },
+  ]) {
+    expect(Review.safeParse(reply).success, JSON.stringify(reply)).toBe(false);
+  }
+});
+
+test("stored legacy or contradictory approvals cannot pass; preserve the revision history", () => {
+  const history = { rounds: 1, fixes: [["Add pricing."]] };
+  const task = { status: "done", verdict: "meets" as const, verdictNote: "approved" };
+  for (const review of [
+    { ...history, approved: true },
+    { ...history, approved: true, status: "verified" },
+    { ...history, approved: false, status: "verified", scope: "text" },
+    { ...history, approved: true, status: "verified", scope: "text", reason: "unavailable" },
+    { ...history, approved: true, status: "verified", scope: "text", rounds: 0 },
+  ]) {
+    expect(reviewFields({ ...task, review })).toEqual({
+      review: { rounds: review.rounds, fixes: history.fixes, approved: false, status: "unverified", reason: "legacy" },
+      verdict: "needs_eyes", verdictNote: null,
+    });
+  }
+  expect(reviewFields({ ...task, status: "running", review: null })).toEqual({ review: null, verdict: null, verdictNote: null });
+});
+
+test("blank output and files omitted by the cumulative review budget do not count as evidence", async () => {
+  const nova = { id: "n", name: "Nova", kind: "ai", status: "active", model: null, connection: null };
+  const input = {
+    goal: "Launch a bakery", task: { title: "Landing page", instructions: "Build it", deliverable: "Page", criteria: ["Pricing"] },
+    brief: null, guide: false, result: "  ",
+    files: [{ path: "blank.css", content: " ".repeat(40_000) }, { path: "index.html", content: "<h1>Bakery</h1>" }],
+  };
+  const check = await reviewTask(nova, "Bakery", input, new AbortController().signal, async () => {}, () => {});
+  expect(check.decision).toEqual({ approved: false, status: "unverified", reason: "no_evidence" });
 });
 
 test("the review prompt caps file content at 40,000 characters, then lists names", () => {
@@ -41,6 +85,24 @@ test("the design guide sets a modern standard, not a 2010s template", () => {
   expect(DESIGN_GUIDE.length).toBeLessThan(3500);
 });
 
+test("a website review needs exactly one phone capture and one desktop capture, in order", () => {
+  const phone = { width: 390, height: 844, mime: "image/png", data: "phone" };
+  const desktop = { width: 1440, height: 900, mime: "image/png", data: "desktop" };
+  expect(ViewportPair.safeParse([phone, desktop]).success).toBe(true);
+  for (const pair of [[phone], [desktop, phone], [phone, phone], [phone, { ...desktop, data: "" }]]) {
+    expect(ViewportPair.safeParse(pair).success).toBe(false);
+  }
+});
+
+test("missing styles, ambiguous pages and cancellation do not produce a partial website review", async () => {
+  const page = { path: "index.html", content: '<link rel="stylesheet" href="missing.css"><h1>Bakery</h1>' };
+  const signal = new AbortController().signal;
+  expect((await captureWebsite([page], signal)).status).toBe("unavailable");
+  expect((await captureWebsite([{ path: "a.html", content: "A" }, { path: "b.html", content: "B" }], signal)).status).toBe("unavailable");
+  const stopped = new Error("cancelled by owner");
+  await expect(captureWebsite([page], AbortSignal.abort(stopped))).rejects.toBe(stopped);
+});
+
 test("Nova's check sees a screenshot of the built page when there is one", () => {
   const o = { goal: "g", task: { title: "t", instructions: "i", deliverable: "d", criteria: ["c"] }, brief: null, guide: true, result: "r", files: [] };
   expect(reviewContent(o, null)).toBe(reviewPrompt(o));
@@ -54,8 +116,10 @@ test("Nova's check sees a screenshot of the built page when there is one", () =>
   expect(image).toEqual({ type: "image", mime: "image/png", data: "AAAA" });
 });
 
-test("plans for visual work name current reference sites by address", () => {
-  expect(planInstructions("Co", false)).toContain("1 or 2 current, well-designed real sites");
+test("visual plans request concrete decisions instead of invented reference sites", () => {
+  expect(planInstructions("Co", false)).toContain("designBrief");
+  expect(planInstructions("Co", false)).toContain("Never invent reference sites");
+  expect(planInstructions("Co", false)).not.toContain("1 or 2 current, well-designed real sites");
 });
 
 test("the design guide carries the anti-slop rules: own character, reasons, no AI-template tells", () => {

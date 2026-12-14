@@ -26,7 +26,10 @@ test("ask Nova for work on the home screen, start, stop, resume, and ask about t
   await expect(card.getByText(/Stopped\./)).toBeVisible();
   await card.getByRole("button", { name: "Resume" }).click();
   await expect(card.getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(card.getByText("✓ Checked by Nova · 1 fix made")).toBeVisible();
+  const review = card.getByRole("button", { name: "Nova reviewed the text", exact: true });
+  await expect(review).toBeVisible();
+  await review.click();
+  await expect(card.getByText("Round 1: Add a call to action to each post.")).toBeVisible();
   await expect(card.getByText("Nova's summary")).toBeVisible();
   await expect(card.getByRole("link", { name: "Details" })).toBeVisible();
 

@@ -9,7 +9,9 @@ import { loadHead } from "../goals/load.js";
 import { Plan, planProblems } from "../goals/plan.js";
 import { ACTIVE, createGoal } from "../goals/create.js";
 import { BRIEF_PATH } from "../goals/quality.js";
-import { isMobileDesign } from "../goals/mobile.js";
+import { formatDesignBrief, ownerReferences } from "../goals/design.js";
+import { reviewFields } from "../goals/review-state.js";
+import { deliveryDTO, deliverySelection, goalManifest, inferDeliverableKinds, resolveManifest, scopeGap, taskRows } from "../goals/deliverables.js";
 import { attachmentDTO, copyGoalAttachments, ownAttachments } from "../attachments/service.js";
 import { planGoal } from "../goals/planner.js";
 import { abortGoal, kickGoal } from "../goals/runner.js";
@@ -35,10 +37,12 @@ async function loadGoal(workspaceId: string, gid: string, userId?: string) {
 }
 
 async function goalDTO(goal: FullGoal) {
+  const manifest = goalManifest(goal);
   const head = goal.status === "planning" || goal.status === "reviewing" ? await loadHead(goal.workspaceId) : null;
   const working = [...new Set([...goal.tasks.filter((t) => t.status === "running").map((t) => t.agentId), ...(head ? [head.id] : [])])];
   return {
     id: goal.id,
+    ...deliveryDTO(manifest),
     text: goal.text,
     status: goal.status,
     projectId: goal.projectId,
@@ -54,6 +58,7 @@ async function goalDTO(goal: FullGoal) {
     parent: goal.parent,
     tasks: goal.tasks.map((t) => ({
       id: t.id,
+      deliverableKind: manifest?.byTask[t.position] ?? null,
       position: t.position,
       agentId: t.agentId,
       agentName: t.agent.name,
@@ -67,11 +72,11 @@ async function goalDTO(goal: FullGoal) {
       filesRead: t.filesRead,
       toolUses: t.toolUses,
       media: t.media.map(attachmentDTO),
-      review: t.review ?? null,
+      ...reviewFields(t),
+      ...(t.status === "done" && t.verdict === "meets" && scopeGap(manifest?.byTask[t.position])
+        ? { verdict: "needs_eyes", verdictNote: scopeGap(manifest?.byTask[t.position]) } : {}),
       error: t.error,
       errorCode: t.errorCode,
-      verdict: t.verdict,
-      verdictNote: t.verdictNote,
       rating: t.rating,
       ratingReason: t.ratingReason,
       startedAt: t.startedAt,
@@ -111,8 +116,9 @@ export async function goalRoutes(app: FastifyInstance) {
     const { id } = WsParams.parse(req.params);
     const { user } = await requireMember(req, id, "member");
     const body = z.object({ text: z.string().trim().min(1).max(4000), projectId: z.string().min(1).max(64).nullish(), parentGoalId: z.string().min(1).max(64).nullish(), newProject: z.boolean().optional(), attachmentIds: z.array(z.string().min(1).max(64)).max(4).default([]) }).parse(req.body);
-    // The owner's files for this goal (a screenshot to match, from the Mobile App page): theirs, not yet sent anywhere.
+    // Only new uploads, never a prior task's output or another goal's files.
     const atts = await ownAttachments(id, user.id, body.attachmentIds);
+    if (atts.some((a) => a.goalId || a.taskId)) throw new HttpError(404, "not_found", "Attachment not found");
     const { id: goalId } = await createGoal({
       workspaceId: id,
       userId: user.id,
@@ -121,7 +127,10 @@ export async function goalRoutes(app: FastifyInstance) {
       parentGoalId: body.parentGoalId,
       newProject: body.newProject,
       log: (e) => req.log.error(e),
-      beforePlan: atts.length ? async (gid) => void (await prisma.attachment.updateMany({ where: { id: { in: atts.map((a) => a.id) } }, data: { goalId: gid } })) : undefined,
+      beforePlan: atts.length ? async (gid) => void (await prisma.attachment.updateMany({
+        where: { id: { in: atts.map((a) => a.id) }, userId: user.id, workspaceId: id, taskId: null, goalId: null, messageId: null, goalMessageId: null },
+        data: { goalId: gid },
+      })) : undefined,
     });
     return reply.code(201).send({ id: goalId });
   });
@@ -132,8 +141,12 @@ export async function goalRoutes(app: FastifyInstance) {
     // ?roots=1: goals that start something (Mobile App's "Your apps"); ?projectId=: one project's goals, newest first.
     // ponytail: roots capped at 100; page it if a workspace ever has more.
     const query = z.object({ roots: z.literal("1").optional(), projectId: z.string().min(1).max(64).optional() }).parse(req.query ?? {});
-    const goals = await prisma.goal.findMany({ where: { workspaceId: id, ...(query.roots ? { parentGoalId: null } : {}), ...(query.projectId ? { projectId: query.projectId } : {}) }, orderBy: { createdAt: "desc" }, take: query.roots ? 100 : 30, select: { id: true, text: true, status: true, projectId: true, parentGoalId: true, createdAt: true } });
-    return { goals: goals.map((g) => ({ ...g, mobile: isMobileDesign(g.text) })) };
+    const goals = await prisma.goal.findMany({ where: { workspaceId: id, ...(query.roots ? { parentGoalId: null } : {}), ...(query.projectId ? { projectId: query.projectId } : {}) }, orderBy: { createdAt: "desc" }, take: query.roots ? 100 : 30, select: { id: true, text: true, status: true, projectId: true, parentGoalId: true, createdAt: true, tasks: { select: deliverySelection } } });
+    return { goals: goals.map(({ tasks, ...row }) => {
+      const manifest = goalManifest({ text: row.text, tasks });
+      const mobile = manifest ? manifest.deliverables.some((d) => d.kind === "mobile_design") : inferDeliverableKinds(row.text).includes("mobile_design");
+      return { ...row, ...deliveryDTO(manifest), mobile };
+    }) };
   });
 
   app.get("/api/workspaces/:id/goals/:gid", async (req) => {
@@ -147,6 +160,8 @@ export async function goalRoutes(app: FastifyInstance) {
     const { user } = await requireMember(req, id, "member");
     const goal = await loadGoal(id, gid, user.id);
     const plan = Plan.parse(req.body);
+    const manifest = resolveManifest(goal.text, plan, goalManifest(goal));
+    if (typeof manifest === "string") throw new HttpError(400, "invalid", manifest);
     if (goal.newProject && !plan.projectName) throw new HttpError(400, "invalid", "Give the new project a name.");
     const problems = planProblems(plan, await rosterIds(id));
     if (problems.length) throw new HttpError(400, "invalid", problems.join("; "));
@@ -154,9 +169,11 @@ export async function goalRoutes(app: FastifyInstance) {
       // A conditional write locks the goal row, so a Start in progress finishes first and this then finds it running.
       const locked = await tx.goal.updateMany({ where: { id: gid, status: "awaiting_approval" }, data: { updatedAt: new Date() } });
       if (!locked.count) return false;
-      await tx.goal.update({ where: { id: gid }, data: { projectName: goal.newProject ? (plan.projectName ?? null) : null, brief: plan.brief === undefined ? undefined : plan.brief || null } });
+      const brief = plan.designBrief ? formatDesignBrief(plan.designBrief, manifest?.references ?? ownerReferences(""))
+        : plan.brief === undefined ? undefined : plan.brief || null;
+      await tx.goal.update({ where: { id: gid }, data: { projectName: goal.newProject ? (plan.projectName ?? null) : null, brief } });
       await tx.goalTask.deleteMany({ where: { goalId: gid } });
-      await tx.goalTask.createMany({ data: plan.tasks.map((t, position) => ({ goalId: gid, position, ...t })) });
+      await tx.goalTask.createMany({ data: taskRows(gid, plan, manifest) });
       return true;
     });
     if (!saved) throw new HttpError(409, "conflict", "This plan can't be changed any more: the goal has already started or ended.");

@@ -16,7 +16,7 @@ import { SummaryBox } from "@/components/app/files/SummaryBox";
 import { HistoryPanel } from "@/components/app/files/HistoryPanel";
 import { PreviewDialog } from "@/components/app/files/PreviewDialog";
 import { PhoneScreensDialog } from "@/components/app/files/PhoneScreens";
-import { phoneScreens } from "@/lib/screens";
+import { phoneGallery } from "@/lib/mobile-flow";
 import { UploadDialog } from "@/components/app/files/UploadDialog";
 import { friendlyDate } from "@/lib/studio";
 import "../projects-workspace.css";
@@ -47,7 +47,7 @@ export default function ProjectWorkspace() {
   const [pane, setPane] = useState<"tree" | "editor">("tree");
   const [previewing, setPreviewing] = useState(false);
   const [showingScreens, setShowingScreens] = useState(false);
-  const screens = phoneScreens(entries.filter((e) => e.kind === "file").map((e) => e.path));
+  const { screens, flowRevision } = phoneGallery(entries);
   const opened = useRef(false);
   const briefDialog = useRef<HTMLDialogElement>(null);
   const theme = snapshot.preferences.theme;
@@ -182,7 +182,8 @@ export default function ProjectWorkspace() {
   const projectsHref = `/w/${snapshot.workspace.slug}/projects`;
   const iconBtn = "pj-file-tool";
   const filePaths = entries.filter((e) => e.kind === "file").map((e) => e.path);
-  const canPreview = filePaths.some((path) => /\.html?$/i.test(path)) || isAppProject(filePaths);
+  // A mobile-only project opens its static gallery instead of issuing an active website preview link.
+  const canPreview = filePaths.some((path) => /\.html?$/i.test(path) && (flowRevision === undefined || !screens.some((s) => s.path === path))) || isAppProject(filePaths);
   const firstFile = filePaths.find((path) => !path.startsWith(".")) ?? filePaths[0];
   return (
     <div className="pj-room">
@@ -194,7 +195,7 @@ export default function ProjectWorkspace() {
         </div>
         {project && <div className="pj-room-actions">
           {canPreview && <button onClick={() => setPreviewing(true)} className="studio-primary"><Eye size={17} aria-hidden="true" />Preview</button>}
-          {screens.length > 0 && <button onClick={() => setShowingScreens(true)} className="studio-secondary">Phone screens</button>}
+          {screens.length > 0 && <button onClick={() => setShowingScreens(true)} className={canPreview ? "studio-secondary" : "studio-primary"}>Phone screens</button>}
           <button onClick={() => briefDialog.current?.showModal()} className="studio-secondary">Project summary</button>
           {!onDevice && <a href={`${base}/download.zip`} className="studio-secondary"><DownloadSimple size={16} aria-hidden="true" />Download ZIP</a>}
           {canAdmin(snapshot.role) && <details className="pj-more">
@@ -225,7 +226,7 @@ export default function ProjectWorkspace() {
         </section>
       )}
       {previewing && <PreviewDialog projectApi={base} title={project?.name ?? "Project"} onClose={() => setPreviewing(false)} />}
-      {showingScreens && <PhoneScreensDialog base={base} screens={screens} onClose={() => setShowingScreens(false)} />}
+      {showingScreens && <PhoneScreensDialog base={base} screens={screens} flowRevision={flowRevision} onClose={() => setShowingScreens(false)} />}
       {notice && <p role="status" className="bg-bg px-4 py-2 text-sm">{notice}</p>}
       <div className="pj-room-switch" role="group" aria-label="View">
         {(["tree", "editor"] as const).map((p) => (

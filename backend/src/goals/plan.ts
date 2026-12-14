@@ -1,15 +1,31 @@
 import { z } from "zod";
 import { findJsonBlock } from "./json-block.js";
+import { DeliverableKind, Deliverables } from "./deliverables.js";
+import { DesignBrief } from "./design.js";
 
 export const PlanTask = z.object({
   agentId: z.string().trim().min(1).max(64),
   title: z.string().trim().min(1).max(120),
   instructions: z.string().trim().min(1).max(4000),
   deliverable: z.string().trim().min(1).max(300),
+  deliverableKind: DeliverableKind.nullish(),
   criteria: z.array(z.string().trim().min(1).max(300)).min(1).max(5),
   dependsOn: z.array(z.number().int().min(0).max(5)).max(5).default([]),
 });
-export const Plan = z.object({ projectName: z.string().trim().min(1).max(60).optional(), brief: z.string().trim().max(4000).nullable().optional(), tasks: z.array(PlanTask).min(1).max(6) });
+export const Plan = z.object({
+  projectName: z.string().trim().min(1).max(60).optional(),
+  brief: z.string().trim().max(4000).nullable().optional(),
+  designBrief: DesignBrief.optional(),
+  deliverables: Deliverables.optional(),
+  tasks: z.array(PlanTask).min(1).max(6),
+}).superRefine((plan, ctx) => {
+  if (!plan.deliverables && plan.tasks.every((t) => !t.deliverableKind)) return; // Legacy or unrelated work.
+  const kinds = plan.deliverables?.map((d) => d.kind) ?? [];
+  plan.tasks.forEach((t, i) => {
+    if (!t.deliverableKind || !kinds.includes(t.deliverableKind)) ctx.addIssue({ code: "custom", path: ["tasks", i, "deliverableKind"], message: "Choose one of the declared deliverable kinds." });
+  });
+  for (const kind of kinds) if (!plan.tasks.some((t) => t.deliverableKind === kind)) ctx.addIssue({ code: "custom", message: "Missing task for " + kind });
+});
 export type PlanT = z.infer<typeof Plan>;
 
 /** Problems the schema can't see: unknown assignees, bad dependency indexes, loops. */

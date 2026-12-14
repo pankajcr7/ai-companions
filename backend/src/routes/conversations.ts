@@ -9,11 +9,12 @@ import { historyTurns } from "../attachments/parts.js";
 import { attachmentDTO, linkGoalAttachments, madeImages, ownAttachments } from "../attachments/service.js";
 import { imageTool, loadImageKeys } from "../harness/images.js";
 import { loadProject } from "../files/service.js";
-import { webAddresses } from "../harness/site.js";
+import { siteReferences } from "../goals/design.js";
 import { attachmentTools, projectTools, webTools } from "../harness/tools.js";
 import { loadSearchKey } from "../harness/web.js";
 import { chatEditDTO, chatWriter, saveChatEdits } from "./chat-edits.js";
 import { createGoal } from "../goals/create.js";
+import { inferDeliverableKinds, type Kind } from "../goals/deliverables.js";
 import { readiness } from "../goals/llm.js";
 import { loadHead, loadRoster } from "../goals/load.js";
 import { conversationGoalsContext, headInstructions } from "../goals/prompts.js";
@@ -48,9 +49,16 @@ const dto = (m: ChatMessage & { edits?: ChatEdit[]; attachments?: Attachment[] }
 
 const titleFrom = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}...` : text);
 
-/** Nova's goal is short and may drop the sites the owner named; the team only gets the goal, so the addresses go with it. */
-function withReferences(goal: string, ownerMessage: string): string {
-  const urls = webAddresses(ownerMessage).filter((u) => !goal.includes(u)).slice(0, 5);
+const outputNames: Record<Kind, string> = { website: "website", mobile_design: "mobile app design", full_stack_web: "full-stack web app" };
+
+/** A short suggestion can drop an output or a reference. Carry the kinds, not the private chat transcript, into the shared goal. */
+function withReferences(goal: string, ownerMessage: string, edited = false): string {
+  const wanted = inferDeliverableKinds(ownerMessage);
+  const suggested = inferDeliverableKinds(goal);
+  if (!edited && wanted.length > 1 && wanted.some((kind) => !suggested.includes(kind))) {
+    goal = `Separate outputs: ${wanted.map((kind) => outputNames[kind]).join(" and ")}.\n\n${goal}`;
+  }
+  const urls = edited ? [] : siteReferences(ownerMessage).map((r) => r.url).filter((u) => !goal.includes(u));
   return urls.length ? `${goal}\n\nReference sites from the owner: ${urls.join(" ")}` : goal;
 }
 
@@ -114,8 +122,9 @@ export async function conversationRoutes(app: FastifyInstance) {
     const latest = await prisma.chatMessage.findFirst({ where: { conversationId: cid, goalId: { not: null } }, orderBy: { createdAt: "desc" }, select: { goalId: true } });
     // The owner's message just before Nova's reply carries the files for this request.
     const request = await prisma.chatMessage.findFirst({ where: { conversationId: cid, role: "user", createdAt: { lte: msg.createdAt } }, orderBy: { createdAt: "desc" }, select: { id: true, content: true } });
-    const goalText = withReferences(text ?? suggestion.goal, request?.content ?? "");
-    const goal = await createGoal({ workspaceId: id, userId: user.id, text: goalText, newProject: suggestion.newProject, parentGoalId: latest?.goalId ?? null, projectId: latest ? undefined : null, log: (e) => req.log.error(e), beforePlan: request ? (goalId) => linkGoalAttachments(goalId, request.id, cid, goalText) : undefined });
+    const goalText = withReferences(text ?? suggestion.goal, request?.content ?? "", text !== undefined && text !== suggestion.goal);
+    const referenceText = text !== undefined && text !== suggestion.goal ? text : request?.content ?? "";
+    const goal = await createGoal({ workspaceId: id, userId: user.id, text: goalText, referenceText, referenceConnectionId: msg.connectionId, newProject: suggestion.newProject, parentGoalId: latest?.goalId ?? null, projectId: latest ? undefined : null, log: (e) => req.log.error(e), beforePlan: request ? (goalId) => linkGoalAttachments(goalId, request.id, cid, referenceText) : undefined });
     // Conditional, so two clicks can't link two goals to one message.
     const linked = await prisma.chatMessage.updateMany({ where: { id: mid, goalId: null }, data: { goalId: goal.id, planBlocked: null } });
     if (!linked.count) throw new HttpError(409, "planned", "This request already has a plan.");
@@ -185,11 +194,13 @@ export async function conversationRoutes(app: FastifyInstance) {
             workspaceId: id,
             userId: user.id,
             text: goalText,
+            referenceText: message,
+            referenceConnectionId: conn.id,
             newProject: suggestion.newProject || project.kind === "new",
             projectId: project.kind === "existing" ? project.id : latestGoalId ? undefined : null,
             parentGoalId: latestGoalId,
             log: (e) => req.log.error(e),
-            beforePlan: (goalId) => linkGoalAttachments(goalId, userMsg.id, cid, goalText),
+            beforePlan: (goalId) => linkGoalAttachments(goalId, userMsg.id, cid, message),
           });
           await prisma.chatMessage.update({ where: { id: saved.id }, data: { goalId: goal.id } });
         } catch (e) {

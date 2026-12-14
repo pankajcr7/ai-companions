@@ -1,5 +1,6 @@
 import type { ServerResponse } from "node:http";
-import { afterAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
+import * as design from "../src/goals/design.js";
 import { fakeServer } from "./fake-provider.js";
 import { makeApp } from "./helpers.js";
 import { company, fakeLLM, fence, waitFor } from "./goal-helpers.js";
@@ -18,6 +19,7 @@ const jina = await fakeServer({
   "GET /shot.png": (_q, res) => void res.writeHead(200, { "content-type": "image/png" }).end(PNG),
 });
 process.env.JINA_URL = jina.url;
+afterEach(() => { vi.restoreAllMocks(); });
 afterAll(async () => {
   await jina.close();
   await llm.close();
@@ -31,12 +33,12 @@ type Co = Awaited<ReturnType<typeof company>>;
 type Seen = { text: string; images: number };
 
 /** Plans two tasks (the second waits for the first), runs the goal and records what each task was sent first. */
-async function runGoal(co: Co, text: string) {
+async function runGoal(co: Co, text: string, modelBrief?: string) {
   const seen: Seen[] = [];
   llm.setScript((s, u, body) => {
     if (isPlan(s)) {
       const task = (i: number, title: string) => ({ agentId: co.others[i].id, title, instructions: `${title} for the owner.`, deliverable: "d", criteria: ["c"], dependsOn: i ? [0] : [] });
-      return fence({ tasks: [task(0, "Design the page"), task(1, "Build the page")] });
+      return fence({ brief: modelBrief, tasks: [task(0, "Design the page"), task(1, "Build the page")] });
     }
     if (isSummary(s)) return fence({ summary: "Done.", verdicts: [] });
     if (isTask(s)) {
@@ -54,7 +56,8 @@ async function runGoal(co: Co, text: string) {
   return { goal, seen };
 }
 
-test("every task sees the reference site before it starts, and Jina is asked once per goal", async () => {
+test("eligible visual tasks share one explicitly supplied inspiration site without copying its layout", async () => {
+  vi.spyOn(design, "supportsReferenceImages").mockReturnValue(true);
   const co = await company(app, llm);
   const before = jina.requests.length;
   const { goal, seen } = await runGoal(co, "Make a landing page like https://ref.example/");
@@ -63,6 +66,8 @@ test("every task sees the reference site before it starts, and Jina is asked onc
   for (const s of seen) {
     expect(s.text).toContain("REFERENCE SITE https://ref.example/");
     expect(s.text).toContain("# Big hero");
+    expect(s.text).toContain("role: inspiration");
+    expect(s.text).not.toContain("match its layout, section order");
     expect(s.images).toBe(1);
   }
   // One text request and one screenshot request for the whole goal.
@@ -73,6 +78,18 @@ test("every task sees the reference site before it starts, and Jina is asked onc
   ]);
 });
 
+test("unknown custom models receive no site screenshot even on an explicit match", async () => {
+  const co = await company(app, llm);
+  const { goal, seen } = await runGoal(co, "Build a landing page to match https://ref.example/");
+  expect(goal.status).toBe("done");
+  expect(seen).toHaveLength(2);
+  for (const s of seen) {
+    expect(s.text).toContain("# Big hero");
+    expect(s.text).toContain("role: match");
+    expect(s.images).toBe(0);
+  }
+});
+
 test("a site that can't be opened still lets the task run, with a note to try again", async () => {
   const co = await company(app, llm);
   const { goal, seen } = await runGoal(co, "Make a landing page like https://down.example/");
@@ -80,6 +97,15 @@ test("a site that can't be opened still lets the task run, with a note to try ag
   expect(seen[0].text).toContain("Couldn't look at https://down.example/ before you started");
   expect(seen[0].images).toBe(0);
   expect(goal.tasks[0].toolUses.map((u: { name: string; ok: boolean }) => [u.name, u.ok])).toEqual([["look_at_website", false]]);
+});
+
+test("the model cannot authorize a website fetch by inserting a URL in its proposed brief", async () => {
+  const co = await company(app, llm);
+  const before = jina.requests.length;
+  const { goal, seen } = await runGoal(co, "Design a new homepage for our bakery", "Match the layout at https://ref.example/.");
+  expect(goal.status).toBe("done");
+  expect(jina.requests).toHaveLength(before);
+  for (const task of seen) expect(task.text).not.toContain("REFERENCE SITE https://ref.example/");
 });
 
 test("a goal without a website sends tasks as before", async () => {

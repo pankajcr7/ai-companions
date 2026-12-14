@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Design review · A/B</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;color:#172725;background:#f4f2ec;margin:auto;max-width:1500px;padding:20px}
+header,section{margin-bottom:24px;border:1px solid #d7d4ca;border-radius:14px;background:white;padding:clamp(16px,3vw,36px)}
+h1,h2{letter-spacing:-.035em;margin:0 0 8px}p{max-width:81ch}.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+figure{margin:0;background:#eceae5;text-align:center;border-radius:10px;padding:10px}figcaption{font-weight:bold;margin-bottom:7px}
+img{display:block;width:100%;max-width:390px;margin:auto}.desktop{max-width:100%}.palette{width:180px;margin:0}
+fieldset{border:0;padding:15px 0;margin-top:15px}fieldset label{margin-right:16px;display:inline-block}input{accent-color:#174e40}
+textarea,button{display:block;font:inherit;border-radius:8px;padding:10px 14px}textarea{width:100%;border:1px solid #bcbcb4}button{border:0;background:#184e42;color:white;font-weight:600;cursor:pointer}
+footer{display:flex;position:sticky;bottom:0;justify-content:space-between;align-items:center;padding:12px 16px;background:#fff;border-top:1px solid #d7d4ca}
+</style>
+<header><h1>Which design better serves the brief?</h1><strong id="mode"></strong>
+<p>Judge the primary action, hierarchy, legibility, fit to the brief, and consistency across all views. Click a screenshot for full size. Use Tie for equally good work and Neither for two unusable designs.</p>
+<p>This is a visual review. A screenshot cannot show whether a flow actually works. Complete every pair before saving. Keep this tab open until your ballot downloads.</p></header>
+<main></main><footer><span id="count"></span><button id="save">Save ballot</button></footer>
+<script>
+const pack = /*PAYLOAD*/;
+const main = document.querySelector("main");
+const el = (tag, text, parent) => { const node = document.createElement(tag); node.textContent = text; parent.append(node); return node; };
+if (pack.dry) document.querySelector("#mode").textContent = "Practice only: identical placeholder screens. No quality conclusions.";
+const read = pack.pairs.map(({pair, prompt, flow, asset, views}) => {
+  const block = el("section", "", main);
+  el("h2", "Pair " + pair, block);
+  el("p", prompt, block);
+  el("p", "Task: " + flow, block);
+  if (asset) { const p = el("img", "", block); p.src = pair + "/palette.png"; p.className = "palette"; p.alt = "Reference colors"; }
+  for (const view of views) {
+    el("h3", view.replace("-", " "), block);
+    const row = el("div", "", block); row.className = "columns";
+    for (const label of ["A", "B"]) {
+      const fig = el("figure", "", row);
+      el("figcaption", label, fig);
+      const link = el("a", "", fig);
+      link.href = pair + "/" + label + "/" + view + ".png"; link.target = "_blank"; link.rel = "noopener";
+      const image = el("img", "", link);
+      image.className = view; image.src = link.href; image.alt = label + " " + view;
+    }
+  }
+  const field = el("fieldset", "", block); el("legend", "Better fit?", field);
+  for (const pick of ["A", "B", "tie", "neither"]) {
+    const label = el("label", "", field); const radio = el("input", "", label);
+    radio.type = "radio"; radio.name = pair; radio.value = pick; label.append(" " + pick);
+  }
+  const why = el("textarea", "", el("label", "What tipped your decision?", block)); why.rows = 2; why.maxLength = 500;
+  return () => ({pair, pick: field.querySelector(":checked")?.value ?? "", why: why.value.trim()});
+});
+const ratings = () => read.map(fn => fn());
+const complete = x => x.pick && x.why;
+function count() { document.querySelector("#count").textContent = ratings().filter(complete).length + " / 12 ready"; }
+main.addEventListener("input", count); count();
+document.querySelector("#save").onclick = () => {
+  const answers = ratings(); const index = answers.findIndex(x => !complete(x));
+  if (index >= 0) { main.children[index].querySelector("fieldset").scrollIntoView({block:"center"}); alert("Choose and explain pair " + answers[index].pair); return; }
+  const blob = new Blob([JSON.stringify({ run: pack.run, ratings: answers }, null, 2)], { type: "application/json" });
+  const save = document.createElement("a"); save.href = URL.createObjectURL(blob); save.download = "votes.json"; save.click();
+  setTimeout(() => URL.revokeObjectURL(save.href), 10000);
+};
+</script></html>

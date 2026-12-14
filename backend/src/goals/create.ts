@@ -8,7 +8,7 @@ import { planGoal } from "./planner.js";
 export const ACTIVE = ["planning", "running", "reviewing"] as const;
 
 /** Creates a goal and starts planning. Shared by POST /goals and the chat home's automatic plans. */
-export async function createGoal(o: { workspaceId: string; userId: string; text: string; projectId?: string | null; parentGoalId?: string | null; newProject?: boolean; log?: (e: unknown) => void; beforePlan?: (goalId: string) => Promise<void> }) {
+export async function createGoal(o: { workspaceId: string; userId: string; text: string; referenceText?: string; referenceConnectionId?: string | null; projectId?: string | null; parentGoalId?: string | null; newProject?: boolean; log?: (e: unknown) => void; beforePlan?: (goalId: string) => Promise<void> }) {
   const id = o.workspaceId;
   let projectId = o.projectId ?? null;
   if (o.parentGoalId) {
@@ -32,6 +32,8 @@ export async function createGoal(o: { workspaceId: string; userId: string; text:
   await audit(prisma, id, o.userId, "goal.create", "goal", goal.id);
   // Anything the plan must see (the owner's attached files) is in place before Nova starts planning.
   if (o.beforePlan) await o.beforePlan(goal.id).catch((e) => (o.log ?? console.error)(e));
-  planGoal(goal.id).catch((e) => (o.log ?? console.error)(e));
+  // Only the owner's actual request can authorize a visual match, not Nova's paraphrase.
+  const connectionId = o.referenceConnectionId === undefined ? nova?.connection?.id : o.referenceConnectionId;
+  planGoal(goal.id, o.referenceText ?? o.text, connectionId).catch((e) => (o.log ?? console.error)(e));
   return { id: goal.id };
 }

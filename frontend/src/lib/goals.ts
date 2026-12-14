@@ -2,6 +2,22 @@ import type { ToolUseDTO } from "./activity.ts";
 import type { AttachmentDTO } from "./types.ts";
 export type GoalStatus = "planning" | "awaiting_approval" | "running" | "reviewing" | "done" | "failed" | "cancelled";
 export type TaskStatus = "pending" | "running" | "done" | "failed" | "skipped" | "interrupted";
+export const DELIVERABLE_LABEL = { website: "Website", full_stack_web: "Full-stack web app", mobile_design: "Mobile design (HTML)" } as const;
+export type DeliverableKind = keyof typeof DELIVERABLE_LABEL;
+export type GoalOutputsDTO = {
+  deliverables?: { kind: DeliverableKind; title: string }[];
+  deliverableSource?: "planned" | "inferred" | null;
+  referenceImages?: { status: "sent" | "partial" | "unavailable" | "text_only"; sent: number; total: number };
+};
+export type ReviewDTO = {
+  rounds: number;
+  approved: boolean;
+  fixes: string[][];
+  // Older responses have no status or scope and cannot establish a valid review.
+  status?: "verified" | "needs_changes" | "unverified";
+  reason?: "disabled" | "unavailable" | "invalid_review" | "legacy" | "no_evidence" | "capture_unavailable" | "capture_unchanged" | "vision_unavailable";
+  scope?: "text" | "text_and_screenshot" | "text_and_viewports";
+};
 export type TaskDTO = {
   id: string;
   position: number;
@@ -10,6 +26,7 @@ export type TaskDTO = {
   title: string;
   instructions: string;
   deliverable: string;
+  deliverableKind?: DeliverableKind | null;
   criteria: string[];
   dependsOn: number[];
   status: TaskStatus;
@@ -23,14 +40,14 @@ export type TaskDTO = {
   errorCode: string | null;
   verdict: "meets" | "needs_eyes" | null;
   verdictNote: string | null;
-  review?: { rounds: number; approved: boolean; fixes: string[][] } | null;
+  review?: ReviewDTO | null;
   rating: 1 | -1 | null;
   ratingReason: string | null;
   inputTokens: number;
   outputTokens: number;
 };
 export type EditDTO = { id: string; taskId: string; path: string; baseRevision: number; note: string; status: "pending" | "applied" | "rejected" | "stale"; reason: string | null };
-export type GoalDTO = {
+export type GoalDTO = GoalOutputsDTO & {
   id: string;
   text: string;
   status: GoalStatus;
@@ -48,8 +65,12 @@ export type GoalDTO = {
   tasks: TaskDTO[];
   edits: EditDTO[];
 };
-export type GoalListItem = { id: string; text: string; status: GoalStatus; projectId: string | null; createdAt: string };
-export type DraftTask = Pick<TaskDTO, "agentId" | "title" | "instructions" | "deliverable" | "criteria" | "dependsOn">;
+export type GoalListItem = GoalOutputsDTO & { id: string; text: string; status: GoalStatus; projectId: string | null; createdAt: string };
+export type DraftTask = Pick<TaskDTO, "agentId" | "title" | "instructions" | "deliverable" | "deliverableKind" | "criteria" | "dependsOn">;
+
+export function planBody(goal: GoalOutputsDTO | null, tasks: DraftTask[], projectName?: string, brief?: string | null) {
+  return { tasks, projectName, brief, ...(goal?.deliverables?.length ? { deliverables: goal.deliverables } : {}) };
+}
 
 export const STATUS_LABEL: Record<GoalStatus, string> = {
   planning: "Nova is planning...",
@@ -89,8 +110,24 @@ export function pendingChanges(goal: Pick<GoalDTO, "edits">): { count: number; f
   return { count: pending.length, firstTaskId: pending[0]?.taskId ?? null };
 }
 
-export function reviewLabel(r: { rounds: number; approved: boolean } | null | undefined): string | null {
+type ReviewSummary = Omit<ReviewDTO, "fixes"> & { fixes?: string[][] };
+export const isVerifiedReview = (r: ReviewSummary) =>
+  r.status === "verified" && r.approved === true && !r.reason && (r.scope === "text" || r.scope === "text_and_screenshot" || r.scope === "text_and_viewports") &&
+  (!r.fixes || r.fixes.length === r.rounds);
+
+export function reviewLabel(r: ReviewSummary | null | undefined): string | null {
   if (!r) return null;
-  if (!r.approved) return "Nova asked for more changes";
-  return r.rounds ? `✓ Checked by Nova · ${r.rounds} ${r.rounds === 1 ? "fix" : "fixes"} made` : "✓ Checked by Nova";
+  if (isVerifiedReview(r) && r.scope === "text_and_viewports") return "Nova reviewed the text and two layouts (390px and 1440px)";
+  if (isVerifiedReview(r)) return r.scope === "text_and_screenshot" ? "Nova reviewed the text and a screenshot" : "Nova reviewed the text";
+  if (r.status === "needs_changes" && r.approved === false) return "Nova asked for more changes";
+  switch (r.reason) {
+    case "disabled": return "Unverified · checks off";
+    case "invalid_review": return "Unverified · invalid review";
+    case "unavailable": return "Unverified · review unavailable";
+    case "no_evidence": return "Unverified · no evidence";
+    case "capture_unavailable": return "Unverified · website preview unavailable";
+    case "capture_unchanged": return "Unverified · layouts unchanged";
+    case "vision_unavailable": return "Unverified · images not reviewed";
+    default: return "Unverified · previous review";
+  }
 }

@@ -40,6 +40,8 @@ async function run(text: string) {
 test("a mobile design goal plans the look first and its tasks and review get the screen guide", async () => {
   const r = await run("Design a mobile app for a hiking club");
   expect(r.plan).toContain("MOBILE APP DESIGN:");
+  expect(r.plan).toContain("MOBILE PROTOTYPE:");
+  for (const prompt of [r.plan, r.task, r.review]) expect(prompt).toContain("design/flow.json");
   expect(r.task).toContain("MOBILE SCREEN GUIDE");
   expect(r.review).toContain("MOBILE SCREEN GUIDE");
 });
@@ -47,6 +49,7 @@ test("a mobile design goal plans the look first and its tasks and review get the
 test("an ordinary goal gets none of the mobile texts", async () => {
   const r = await run("Build a landing page for a hiking club");
   expect(r.plan).not.toContain("MOBILE APP DESIGN:");
+  expect(r.plan).not.toContain("MOBILE PROTOTYPE:");
   expect(r.task).not.toContain("MOBILE SCREEN GUIDE");
   expect(r.review).not.toContain("MOBILE SCREEN GUIDE");
 });
@@ -64,5 +67,7 @@ test("a follow-up to an app design is planned as changes, not a new app", async 
   expect(await waitFor(get(next), (g) => g.status !== "planning")).toMatchObject({ status: "awaiting_approval" });
   const plan = llm.requests.slice(sent).filter((q) => q.path === "/v1/chat/completions" && isPlan(systemOf(q))).map(systemOf).join("\n");
   expect(plan).toContain("MOBILE APP CHANGES:");
+  expect(plan).toContain("Preserve design/flow.json");
+  expect(plan).not.toContain("MOBILE PROTOTYPE:");
   expect(plan).not.toContain("MOBILE APP DESIGN:");
 });
